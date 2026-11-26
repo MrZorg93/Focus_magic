@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Вход - Контроль фокусов{% endblock %}
+
+{% block layout %}
+<div class="min-h-screen w-full flex items-center justify-center bg-slate-50 p-4">
+    <div class="max-w-md w-full bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+
+        <!-- Левая панель: Форма входа -->
+        <div class="flex flex-col items-center text-center">
+            <div class="w-14 h-14 rounded-2xl bg-indigo-600 flex items-center justify-center text-white font-bold text-xl mb-6">
+                F
+            </div>
+            <h1 class="text-2xl font-bold mb-2">Контроль фокусов</h1>
+            <p class="text-slate-500 text-sm mb-8 max-w-xs">От целей месяца — к результату каждого дня. Каскадное планирование помогает держать фокус на главном.</p>
+
+            <div class="w-full space-y-3">
+                <a href="{{ yandex_url }}" class="w-full flex items-center justify-center gap-3 border border-slate-200 rounded-lg py-3 hover:bg-slate-50 transition">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/Yandex_Logo.svg/32px-Yandex_Logo.svg.png" class="w-5 h-5" alt="Yandex">
+                    Войти через Яндекс ID
+                </a>
+                <a href="{{ google_url }}" class="w-full flex items-center justify-center gap-3 border border-slate-200 rounded-lg py-3 hover:bg-slate-50 transition">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg" class="w-5 h-5" alt="Google">
+                    Войти через Google
+                </a>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

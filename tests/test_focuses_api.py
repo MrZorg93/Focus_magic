@@ -77,6 +77,37 @@ async def test_focuses_api_create_cascade_and_get(client: AsyncClient):
     assert get_resp.json()["title"] == "API Задача дня"
 
 
+async def test_focuses_api_standalone_week_and_day_without_parent(client: AsyncClient):
+    target = future_date(1)
+
+    week_resp = await client.post(
+        "/api/focuses",
+        json={
+            "title": "Самостоятельный фокус недели",
+            "target_date": target.isoformat(),
+            "level": "week",
+        },
+    )
+    assert week_resp.status_code == 201
+    week_data = week_resp.json()
+    assert week_data["level"] == "week"
+    assert week_data["parent_id"] is None
+
+    day_resp = await client.post(
+        "/api/focuses",
+        json={
+            "title": "Самостоятельный фокус дня",
+            "target_date": target.isoformat(),
+            "level": "day",
+        },
+    )
+    assert day_resp.status_code == 201
+    day_data = day_resp.json()
+    assert day_data["level"] == "day"
+    assert day_data["parent_id"] is None
+    assert day_data["start_time"] is not None
+
+
 async def test_focuses_api_list_and_filters(
     client: AsyncClient, db_session: AsyncSession, test_user: User
 ):
@@ -139,7 +170,7 @@ async def test_focuses_api_validation_errors(client: AsyncClient):
     past = (datetime.now(MSK) - timedelta(days=1)).date()
     future = future_date(1)
 
-    # Дата в прошлом -> 422
+    # 1. Дата в прошлом -> 422
     past_resp = await client.post(
         "/api/focuses",
         json={
@@ -150,18 +181,7 @@ async def test_focuses_api_validation_errors(client: AsyncClient):
     )
     assert past_resp.status_code == 422
 
-    # WEEK без parent_id -> 422
-    no_parent_resp = await client.post(
-        "/api/focuses",
-        json={
-            "title": "Неделя без родителя",
-            "target_date": future.isoformat(),
-            "level": "week",
-        },
-    )
-    assert no_parent_resp.status_code == 422
-
-    # MONTH с parent_id -> 422
+    # 2. MONTH с parent_id -> 422
     month_with_parent_resp = await client.post(
         "/api/focuses",
         json={
@@ -172,6 +192,28 @@ async def test_focuses_api_validation_errors(client: AsyncClient):
         },
     )
     assert month_with_parent_resp.status_code == 422
+
+    # 3. Нарушение иерархии: DAY привязан напрямую к MONTH (минуя WEEK) -> 422
+    month_resp = await client.post(
+        "/api/focuses",
+        json={
+            "title": "Родительский месяц",
+            "target_date": future.isoformat(),
+            "level": "month",
+        },
+    )
+    month_id = month_resp.json()["id"]
+
+    skip_level_resp = await client.post(
+        "/api/focuses",
+        json={
+            "title": "День напрямую в месяц",
+            "target_date": future.isoformat(),
+            "level": "day",
+            "parent_id": month_id,
+        },
+    )
+    assert skip_level_resp.status_code == 422
 
 
 async def test_focuses_api_complete_and_conflict(client: AsyncClient):
@@ -226,3 +268,26 @@ async def test_focuses_api_isolates_foreign_user(
         json={"result": "Попытка закрыть чужое"},
     )
     assert complete_resp.status_code == 404
+
+async def test_focuses_api_complete_day_focus_calculates_duration(client: AsyncClient):
+    target = future_date(0)  # сегодняшний день
+    create_resp = await client.post(
+        "/api/focuses",
+        json={
+            "title": "Дневная задача для замера времени",
+            "target_date": target.isoformat(),
+            "level": "day",
+        },
+    )
+    assert create_resp.status_code == 201
+    day_id = create_resp.json()["id"]
+
+    complete_resp = await client.post(
+        f"/api/focuses/{day_id}/complete",
+        json={"result": "Выполнено за день"},
+    )
+    assert complete_resp.status_code == 200
+    body = complete_resp.json()
+    assert body["is_completed"] is True
+    assert body["duration_hours"] is not None
+    assert body["duration_hours"] >= 0.0

@@ -95,10 +95,11 @@ class FocusService:
     @classmethod
     async def create(cls, db: AsyncSession, data: FocusCreate, user_id: int) -> Focus:
         # 1. Валидация каскада с обращением к БД
-        if data.level == FocusLevel.WEEK:
-            await cls._get_parent_or_404(db, data.parent_id, FocusLevel.MONTH, user_id)
-        elif data.level == FocusLevel.DAY:
-            await cls._get_parent_or_404(db, data.parent_id, FocusLevel.WEEK, user_id)
+        if data.parent_id is not None:
+            if data.level == FocusLevel.WEEK:
+                await cls._get_parent_or_404(db, data.parent_id, FocusLevel.MONTH, user_id)
+            elif data.level == FocusLevel.DAY:
+                await cls._get_parent_or_404(db, data.parent_id, FocusLevel.WEEK, user_id)
         elif data.level == FocusLevel.MONTH and data.parent_id is not None:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -108,9 +109,7 @@ class FocusService:
         # 2. Расчёт start_time для DAY
         start_time = None
         if data.level == FocusLevel.DAY:
-            start_time = datetime.combine(
-                data.target_date, time(9, 0), tzinfo=DEFAULT_TZ
-            )
+            start_time = datetime.now(timezone.utc)
 
         focus = Focus(
             user_id=user_id,
@@ -147,7 +146,10 @@ class FocusService:
         focus.completed_at = now
 
         if focus.level == FocusLevel.DAY and focus.start_time:
-            delta = now - focus.start_time
+            start_dt = focus.start_time
+            if start_dt.tzinfo is None:
+                start_dt = start_dt.replace(tzinfo=timezone.utc)
+            delta = now - start_dt
             focus.duration_hours = round(max(0.0, delta.total_seconds()) / 3600, 2)
 
         await db.commit()

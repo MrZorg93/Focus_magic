@@ -27,10 +27,6 @@ class FocusCreate(FocusBase):
 
     @model_validator(mode="after")
     def validate_parent_level(self) -> "FocusCreate":
-        if self.level == FocusLevel.WEEK and self.parent_id is None:
-            raise ValueError("Фокус уровня WEEK обязан иметь parent_id (MONTH)")
-        if self.level == FocusLevel.DAY and self.parent_id is None:
-            raise ValueError("Фокус уровня DAY обязан иметь parent_id (WEEK)")
         if self.level == FocusLevel.MONTH and self.parent_id is not None:
             raise ValueError("Фокус уровня MONTH не может иметь parent_id")
         return self

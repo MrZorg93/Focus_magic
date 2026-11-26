@@ -1,94 +1,110 @@
 <!DOCTYPE html>
-<html lang="ru" class="light">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Контроль фокусов{% endblock %}</title>
-    <style>[x-cloak] { display: none !important; }</style>
-    <script src="https://tailwindcss.com"></script>
-    <script defer src="https://jsdelivr.net"></script>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
     <script>
-        tailwind.config = { darkMode: 'class' };
-        // Применяем тему до отрисовки страницы, чтобы не было мигания
-        if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        if (localStorage.getItem('theme') === 'dark' ||
+            (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
             document.documentElement.classList.add('dark');
-        } else {
-            document.documentElement.classList.remove('dark');
         }
     </script>
 </head>
-<body class="bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col antialiased transition-colors duration-150">
-
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
 {% block layout %}
-<!-- Шапка приложения (для авторизованных страниц) -->
-<header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-
-        <!-- Левая часть: Лого и навигация -->
-        <div class="flex items-center gap-6">
-            <a href="/calendar" class="flex items-center gap-2.5">
-                <div class="h-8 w-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold text-sm">
-                    F
-                </div>
-                <span class="font-bold text-base leading-tight tracking-tight">
-                        Контроль<br class="sm:hidden"> фокусов
-                    </span>
-            </a>
-
-            <nav class="flex items-center gap-1.5">
-                <a href="/calendar"
-                   class="px-3 py-1.5 rounded-lg text-sm transition-colors {% block nav_calendar %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700{% endblock %}">
-                    Календарь
+    <!-- Верхняя навигационная панель -->
+    <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-8">
+                <a href="/calendar" class="flex items-center gap-2 font-bold text-lg tracking-tight">
+                    <span class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-sm font-extrabold">F</span>
+                    <span>Контроль фокусов</span>
                 </a>
-                <a href="/focuses"
-                   class="px-3 py-1.5 rounded-lg text-sm transition-colors {% block nav_focuses %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700{% endblock %}">
-                    Фокусы
-                </a>
-            </nav>
-        </div>
 
-        <!-- Правая часть: Тема, профиль и выход -->
-        <div class="flex items-center gap-3 sm:gap-4"
-             x-data="{ dark: document.documentElement.classList.contains('dark') }">
-
-            <!-- Переключатель темы -->
-            <button type="button"
-                    @click="dark = !dark; document.documentElement.classList.toggle('dark', dark); localStorage.setItem('theme', dark ? 'dark' : 'light')"
-                    class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer">
-                <span x-text="dark ? 'Темная тема' : 'Светлая тема'" class="hidden md:inline">Светлая тема</span>
-                <span class="w-8 h-4 flex items-center bg-slate-300 dark:bg-indigo-600 rounded-full p-0.5 transition-colors">
-                        <span class="bg-white w-3 h-3 rounded-full shadow transform transition-transform"
-                              :class="dark ? 'translate-x-4' : 'translate-x-0'"></span>
-                    </span>
-            </button>
-
-            {% if user %}
-            <div class="flex items-center gap-2.5 pl-2 border-l border-slate-200 dark:border-slate-700">
-                <div class="h-8 w-8 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-semibold text-xs flex items-center justify-center">
-                    {{ user.email[0] | upper }}
-                </div>
-                <span class="hidden lg:inline text-sm text-slate-600 dark:text-slate-300 max-w-[160px] truncate">
-                        {{ user.email }}
-                    </span>
+                <nav class="hidden sm:flex items-center gap-1">
+                    <a href="/calendar"
+                       class="px-3 py-2 rounded-lg text-sm font-medium transition-colors
+                              {% if active_page == 'calendar' %}
+                                  bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white
+                              {% else %}
+                                  text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white
+                              {% endif %}">
+                        Календарь
+                    </a>
+                    <a href="/focuses"
+                       class="px-3 py-2 rounded-lg text-sm font-medium transition-colors
+                              {% if active_page == 'focuses' %}
+                                  bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white
+                              {% else %}
+                                  text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white
+                              {% endif %}">
+                        Фокусы
+                    </a>
+                </nav>
             </div>
-            {% endif %}
 
-            <!-- POST-форма для безопасного выхода -->
-            <form action="/logout" method="post" class="inline">
-                <button type="submit"
-                        class="text-sm text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 font-medium transition-colors cursor-pointer">
-                    Выход
+            <div class="flex items-center gap-4">
+                <!-- Переключатель темы -->
+                <button type="button"
+                        id="theme-toggle"
+                        class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                    <span id="theme-label" class="hidden md:inline">Светлая тема</span>
+                    <span class="w-9 h-5 bg-slate-200 dark:bg-indigo-600 rounded-full relative transition-colors inline-block">
+                        <span id="theme-knob"
+                              class="w-4 h-4 bg-white rounded-full absolute top-0.5 left-0.5 transition-transform"></span>
+                    </span>
                 </button>
-            </form>
-        </div>
-    </div>
-</header>
 
-<!-- Основной контент -->
-<main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    {% block content %}{% endblock %}
-</main>
+                {% if user %}
+                <div class="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-700">
+                    <div class="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 flex items-center justify-center text-xs font-bold uppercase">
+                        {{ user.email[0] }}
+                    </div>
+                    <span class="hidden sm:inline text-sm text-slate-700 dark:text-slate-200 font-medium">{{ user.email }}</span>
+                </div>
+                {% endif %}
+
+                <!-- POST-форма для безопасного выхода -->
+                <form action="/logout" method="post" class="inline">
+                    <button type="submit"
+                            class="text-sm text-rose-600 dark:text-rose-400 hover:text-rose-700 font-medium cursor-pointer">
+                        Выход
+                    </button>
+                </form>
+            </div>
+        </div>
+    </header>
+
+    <!-- Основной контент -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {% block content %}{% endblock %}
+    </main>
 {% endblock %}
 
+<script>
+    (function () {
+        const btn = document.getElementById('theme-toggle');
+        const label = document.getElementById('theme-label');
+        const knob = document.getElementById('theme-knob');
+
+        function syncThemeUI() {
+            const isDark = document.documentElement.classList.contains('dark');
+            if (label) label.textContent = isDark ? 'Тёмная тема' : 'Светлая тема';
+            if (knob) knob.style.transform = isDark ? 'translateX(16px)' : 'translateX(0)';
+        }
+
+        syncThemeUI();
+
+        if (btn) {
+            btn.addEventListener('click', function () {
+                const isDark = document.documentElement.classList.toggle('dark');
+                localStorage.setItem('theme', isDark ? 'dark' : 'light');
+                syncThemeUI();
+            });
+        }
+    })();
+</script>
 </body>
 </html>

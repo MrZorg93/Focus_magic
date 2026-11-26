@@ -1,105 +1,112 @@
 {% extends "base.html" %}
 
-{% block title %}Фокусы — Контроль фокусов{% endblock %}
-{% block nav_focuses %}bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white font-medium{% endblock %}
+{% block title %}Мои фокусы — Контроль фокусов{% endblock %}
 
 {% block content %}
-<div x-data="{ openModal: false }" class="space-y-6">
-
-    <!-- Шапка страницы -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+<div>
+    <!-- Заголовок и кнопка создания -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mb-1">
-                Фокусы / {{ current_month | default(today.strftime('%Y-%m')) }}
+            <h1 class="text-2xl font-bold">
+                {% if active_level == 'month' %}Фокусы на месяц
+                {% elif active_level == 'week' %}Фокусы на неделю
+                {% else %}Фокусы на день{% endif %}
+            </h1>
+            {% if selected_date %}
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                Выбранная дата: <span class="font-medium text-slate-700 dark:text-slate-200">{{ selected_date.strftime('%d.%m.%Y') }}</span>
+                <a href="/focuses?level={{ active_level }}" class="ml-2 text-indigo-600 dark:text-indigo-400 hover:underline">Сбросить дату</a>
             </p>
-            {% set HEADINGS = {'month': 'Фокусы на месяц', 'week': 'Фокусы на неделю', 'day': 'Фокусы на день'} %}
-            <div class="flex items-center gap-3">
-                <h1 class="text-2xl font-bold tracking-tight">
-                    {{ HEADINGS.get(active_level, 'Фокусы') }}
-                </h1>
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                    {{ current_month }}
-                </span>
-                {% if selected_date %}
-                <a href="/focuses?level={{ active_level }}"
-                   class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">
-                    Сбросить дату ✕
-                </a>
-                {% endif %}
-            </div>
+            {% endif %}
         </div>
 
-
         <button type="button"
-                @click="openModal = true"
-                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors shadow-sm cursor-pointer">
-            <span>+ Добавить фокус</span>
+                onclick="document.getElementById('create-focus-modal').classList.remove('hidden')"
+                class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition-colors cursor-pointer">
+            <span>+ Создать фокус</span>
         </button>
     </div>
 
-    <!-- Фильтр масштаба с активной подсветкой -->
-    <div class="inline-flex rounded-xl bg-white dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
-        {% for lvl, label in [('month', 'Месяц'), ('week', 'Неделя'), ('day', 'День')] %}
-        <a href="/focuses?level={{ lvl }}{% if selected_date and lvl == 'day' %}&target_date={{ selected_date.isoformat() }}{% endif %}"
-           class="px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors
-           {% if active_level == lvl %}
-               bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white
-           {% else %}
-               text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white
-           {% endif %}">
-            {{ label }}
+    <!-- Вкладки уровней -->
+    <div class="flex gap-2 mb-6 border-b border-slate-200 dark:border-slate-700 pb-3">
+        {% set levels = [('month', 'Месяц'), ('week', 'Неделя'), ('day', 'День')] %}
+        {% for lvl_code, lvl_name in levels %}
+        <a href="/focuses?level={{ lvl_code }}{% if selected_date %}&target_date={{ selected_date.isoformat() }}{% endif %}"
+           class="px-4 py-2 rounded-xl text-sm font-medium transition-colors
+                  {% if active_level == lvl_code %}
+                      bg-indigo-600 text-white
+                  {% else %}
+                      bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700
+                  {% endif %}">
+            {{ lvl_name }}
         </a>
         {% endfor %}
     </div>
 
     <!-- Список карточек фокусов -->
-    <div class="space-y-3">
+    {% if focuses %}
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {% for focus in focuses %}
         <a href="/focuses/{{ focus.id }}"
-           class="block bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-500/50 transition-all shadow-sm">
-            <div class="flex items-start justify-between gap-4">
-                <div class="space-y-1">
-                    <h3 class="text-base font-semibold text-slate-900 dark:text-white">
-                        {{ focus.title }}
-                    </h3>
-                    <p class="text-sm text-slate-500 dark:text-slate-400">
-                        {{ focus.description or 'Нет описания' }}
-                    </p>
+           class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 hover:border-indigo-400 dark:hover:border-indigo-500 transition-all flex flex-col justify-between group">
+            <div>
+                <div class="flex items-start justify-between gap-2 mb-3">
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-medium
+                                 {% if focus.is_completed %}
+                                     bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300
+                                 {% else %}
+                                     bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300
+                                 {% endif %}">
+                        {{ 'Завершён' if focus.is_completed else 'В работе' }}
+                    </span>
+                    <span class="text-xs text-slate-400">
+                        {{ focus.target_date.strftime('%d.%m.%Y') }}
+                    </span>
                 </div>
 
-                {% if focus.is_completed %}
-                <span class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-                    Завершен
-                </span>
-                {% else %}
-                <span class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
-                    Открыт
-                </span>
+                <h3 class="font-semibold text-base group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors mb-1.5
+                           {% if focus.is_completed %}line-through text-slate-400{% endif %}">
+                    {{ focus.title }}
+                </h3>
+
+                {% if focus.description %}
+                <p class="text-sm text-slate-500 dark:text-slate-400 line-clamp-2">
+                    {{ focus.description }}
+                </p>
                 {% endif %}
             </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/70 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span>Открыть детали</span>
+                <span class="group-hover:translate-x-0.5 transition-transform">→</span>
+            </div>
         </a>
-        {% else %}
-        <div class="bg-white dark:bg-slate-800 p-12 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-center">
-            <p class="text-sm text-slate-500 dark:text-slate-400">
-                Фокусы не найдены. Создайте первый!
-            </p>
-        </div>
         {% endfor %}
     </div>
+    {% else %}
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-12 text-center">
+        <p class="text-slate-500 dark:text-slate-400 mb-4">На выбранный период фокусов пока нет.</p>
+        <button type="button"
+                onclick="document.getElementById('create-focus-modal').classList.remove('hidden')"
+                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium cursor-pointer">
+            Создать первый фокус
+        </button>
+    </div>
+    {% endif %}
 
-    <!-- Модальное окно создания фокуса (связано с POST /focuses/create) -->
-    <div x-show="openModal"
-         x-cloak
-         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-        <div @click.away="openModal = false"
-             class="bg-white dark:bg-slate-800 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-xl">
+    <!-- Модальное окно создания фокуса -->
+    <div id="create-focus-modal"
+         onclick="if (event.target === this) this.classList.add('hidden')"
+         class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50">
+        <div class="bg-white dark:bg-slate-800 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-xl">
             <div class="flex items-center justify-between mb-4">
-                <h2 class="text-lg font-bold">Новый фокус</h2>
-                <button type="button" @click="openModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
+                <h2 class="text-lg font-bold">Новый фокус месяца</h2>
+                <button type="button"
+                        onclick="document.getElementById('create-focus-modal').classList.add('hidden')"
+                        class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
             </div>
 
             <form action="/focuses/create" method="post" class="space-y-4">
-
                 <div>
                     <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Название *</label>
                     <input type="text" name="title" required maxlength="150" placeholder="Например: Запустить MVP"
@@ -116,7 +123,8 @@
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Целевая дата *</label>
-                        <input type="date" name="target_date"
+                        <input type="date"
+                               name="target_date"
                                value="{{ (selected_date or today).isoformat() }}"
                                min="{{ today.isoformat() }}"
                                required
@@ -131,7 +139,8 @@
                 </div>
 
                 <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" @click="openModal = false"
+                    <button type="button"
+                            onclick="document.getElementById('create-focus-modal').classList.add('hidden')"
                             class="px-4 py-2 rounded-xl text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">
                         Отмена
                     </button>

@@ -1,63 +1,55 @@
 {% extends "base.html" %}
 
 {% block title %}{{ focus.title }} — Контроль фокусов{% endblock %}
-{% block nav_focuses %}bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white font-medium{% endblock %}
 
 {% set LEVEL_LABELS = {'month': 'Фокус месяца', 'week': 'Фокус недели', 'day': 'Фокус дня'} %}
 {% set CHILD_LEVEL = {'month': 'week', 'week': 'day'} %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto space-y-6" x-data="{ showAddChild: false, showCompleteModal: false }">
-
-    <!-- Хлебные крошки (с учетом родительского фокуса, если он загружен) -->
-    <nav class="text-xs text-slate-500 dark:text-slate-400 flex items-center flex-wrap gap-1.5">
-        <a href="/focuses" class="hover:text-slate-800 dark:hover:text-slate-200">Фокусы</a>
+<div>
+    {# \\ Навигационная цепочка (хлебные крошки) #}
+    <div class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 mb-6 flex-wrap">
+        <a href="/focuses?level={{ focus.level.value }}" class="hover:text-slate-900 dark:hover:text-white">Фокусы</a>
         {% if focus.parent %}
         <span>/</span>
-        <a href="/focuses/{{ focus.parent.id }}" class="hover:text-slate-800 dark:hover:text-slate-200 max-w-[200px] truncate">
+        <a href="/focuses/{{ focus.parent.id }}" class="hover:text-slate-900 dark:hover:text-white truncate max-w-[220px]">
             {{ focus.parent.title }}
         </a>
         {% endif %}
         <span>/</span>
         <span>{{ focus.target_date.strftime('%d.%m.%Y') }}</span>
-    </nav>
+    </div>
 
-    <!-- Основная карточка -->
-    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 sm:p-8 shadow-sm space-y-6">
-
-        <!-- Заголовок, бейджи и кнопка завершения -->
-        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div class="space-y-2">
-                <div class="flex items-center gap-2">
-                    <span class="px-2.5 py-0.5 rounded-md text-xs font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+    {# \\ Карточка основного фокуса #}
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 mb-6">
+        <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
+            <div>
+                <div class="flex items-center gap-2.5 mb-2">
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide
+                                 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300">
                         {{ LEVEL_LABELS.get(focus.level.value, focus.level.value) }}
                     </span>
-                    <span class="px-2.5 py-0.5 rounded-md text-xs font-medium
-                        {% if focus.is_completed %}
-                            bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300
-                        {% else %}
-                            bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300
-                        {% endif %}">
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-medium
+                                 {% if focus.is_completed %}
+                                     bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300
+                                 {% else %}
+                                     bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300
+                                 {% endif %}">
                         {{ 'Завершен' if focus.is_completed else 'Открыт' }}
                     </span>
                 </div>
 
-                <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                    {{ focus.title }}
-                </h1>
-
+                <h1 class="text-2xl font-bold">{{ focus.title }}</h1>
                 {% if focus.description %}
-                <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                    {{ focus.description }}
-                </p>
+                <p class="text-slate-600 dark:text-slate-300 mt-2 text-sm leading-relaxed">{{ focus.description }}</p>
                 {% endif %}
             </div>
 
-            <!-- Кнопка смены статуса основного фокуса -->
-            <div class="shrink-0">
+            {# \\ Кнопки управления статусом фокуса #}
+            <div class="flex items-center gap-2 shrink-0">
                 {% if not focus.is_completed %}
                 <button type="button"
-                        @click="showCompleteModal = true"
+                        onclick="document.getElementById('complete-focus-modal').classList.remove('hidden')"
                         class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition-colors cursor-pointer">
                     ✓ Завершить фокус
                 </button>
@@ -65,130 +57,148 @@
                 <form action="/focuses/{{ focus.id }}/reopen" method="post">
                     <button type="submit"
                             class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 text-sm font-medium transition-colors cursor-pointer">
-                        Вернуть в работу
+                        ↺ Вернуть в работу
                     </button>
                 </form>
                 {% endif %}
             </div>
         </div>
 
-        <!-- Прогресс и каскад дочерних фокусов (только для month и week) -->
-        {% set subtasks = focus.children | default([]) %}
-        {% set completed_count = subtasks | selectattr('is_completed') | list | length %}
-        {% set total_count = subtasks | length %}
-        {% set progress_pct = ((completed_count / total_count) * 100) | round | int if total_count > 0 else (100 if focus.is_completed else 0) %}
-
-        {% if focus.level.value in ['month', 'week'] %}
-        <div class="pt-5 border-t border-slate-100 dark:border-slate-700/70 space-y-4">
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-3">
-                    <span class="text-sm font-medium text-slate-700 dark:text-slate-200">
-                        Каскад шагов: {{ completed_count }} из {{ total_count }}
-                    </span>
-                    <span class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">{{ progress_pct }}%</span>
-                </div>
-
-                <button type="button"
-                        @click="showAddChild = !showAddChild"
-                        class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">
-                    + Добавить шаг ({{ 'неделя' if focus.level.value == 'month' else 'день' }})
-                </button>
+        {# \\ Метаданные из модели Focus #}
+        <div class="mt-6 pt-5 border-t border-slate-100 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+                <span class="text-xs text-slate-500 dark:text-slate-400 block">Целевая дата</span>
+                <span class="text-sm font-semibold">{{ focus.target_date.strftime('%d.%m.%Y') }}</span>
             </div>
 
-            <div class="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-2">
-                <div class="bg-indigo-600 h-2 rounded-full transition-all duration-300"
-                    :style="`width: {{ progress_pct }}%`">
-                </div>
+            <div>
+                <span class="text-xs text-slate-500 dark:text-slate-400 block">Затрачено времени</span>
+                <span class="text-sm font-semibold">{{ '%.1f ч.' | format(focus.duration_hours) if focus.duration_hours is not none else '—' }}</span>
             </div>
 
-            <!-- Быстрая форма добавления дочернего фокуса -->
-            <form x-show="showAddChild" x-cloak action="/focuses/create" method="post"
-                  class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-3">
-                <input type="hidden" name="parent_id" value="{{ focus.id }}">
-                <input type="hidden" name="level" value="{{ CHILD_LEVEL[focus.level.value] }}">
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <input type="text" name="title" required maxlength="150" placeholder="Название шага..."
-                           class="sm:col-span-2 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm">
-                    <input type="date" name="target_date" value="{{ focus.target_date.isoformat() }}" required
-                           class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm">
-                </div>
-                <div class="flex justify-end gap-2">
-                    <button type="button" @click="showAddChild = false" class="px-3 py-1.5 text-xs text-slate-500 cursor-pointer">Отмена</button>
-                    <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium cursor-pointer">Сохранить шаг</button>
-                </div>
-            </form>
-
-            <!-- Список вложенных фокусов -->
-            {% if subtasks %}
-            <ul class="divide-y divide-slate-100 dark:divide-slate-700/70">
-                {% for sub in subtasks %}
-                <li class="py-3 flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <form action="/focuses/{{ sub.id }}/toggle" method="post" class="flex items-center">
-                            <input type="checkbox"
-                                   onchange="this.form.submit()"
-                                   {% if sub.is_completed %}checked{% endif %}
-                                   class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
-                        </form>
-                        <a href="/focuses/{{ sub.id }}"
-                           class="text-sm truncate hover:text-indigo-600 dark:hover:text-indigo-400 {% if sub.is_completed %}line-through text-slate-400{% else %}text-slate-800 dark:text-slate-200{% endif %}">
-                            {{ sub.title }}
-                        </a>
-                    </div>
-                    <span class="text-xs text-slate-400 shrink-0">
-                        {{ sub.target_date.strftime('%d.%m') }}
-                    </span>
-                </li>
-                {% endfor %}
-            </ul>
-            {% endif %}
-        </div>
-        {% endif %}
-
-        <!-- Метаданные из модели Focus -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 border-t border-slate-100 dark:border-slate-700/70">
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/50">
-                <span class="block text-xs text-slate-400 mb-1">Целевая дата</span>
-                <span class="text-sm font-medium">{{ focus.target_date.strftime('%d.%m.%Y') }}</span>
-            </div>
-
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/50">
-                <span class="block text-xs text-slate-400 mb-1">Затрачено времени</span>
-                <span class="text-sm font-medium">
-                    {{ '%.1f ч.' | format(focus.duration_hours) if focus.duration_hours is not none else '—' }}
-                </span>
-            </div>
-
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/50">
-                <span class="block text-xs text-slate-400 mb-1">Завершено</span>
-                <span class="text-sm font-medium">
-                    {{ focus.completed_at.strftime('%d.%m.%Y %H:%M') if focus.completed_at else 'В процессе' }}
-                </span>
+            <div>
+                <span class="text-xs text-slate-500 dark:text-slate-400 block">Завершено</span>
+                <span class="text-sm font-semibold">{{ focus.completed_at.strftime('%d.%m.%Y %H:%M') if focus.completed_at else 'В процессе' }}</span>
             </div>
         </div>
 
-        <!-- Итог / Результат (поле focus.result) -->
         {% if focus.result %}
-        <div class="p-4 rounded-xl bg-emerald-50/60 dark:bg-emerald-900/15 border border-emerald-200/70 dark:border-emerald-800/40">
-            <span class="block text-xs font-semibold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider mb-1">
-                Итог выполнения
-            </span>
-            <p class="text-sm text-slate-700 dark:text-slate-300">
-                {{ focus.result }}
-            </p>
+        <div class="mt-4 p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800/50">
+            <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300 uppercase tracking-wide block mb-1">Итог выполнения</span>
+            <p class="text-sm text-slate-800 dark:text-slate-200">{{ focus.result }}</p>
         </div>
         {% endif %}
     </div>
-        <!-- Модальное окно завершения фокуса -->
-    <div x-show="showCompleteModal"
-         x-cloak
-         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50">
-        <div @click.away="showCompleteModal = false"
-             class="bg-white dark:bg-slate-800 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-xl">
+
+    {# \\ Расчёт прогресса каскада шагов #}
+    {% set subtasks = focus.children | default([]) %}
+    {% set completed_count = subtasks | selectattr('is_completed') | list | length %}
+    {% set total_count = subtasks | length %}
+    {% set progress_pct = ((completed_count / total_count) * 100) | round | int if total_count > 0 else (100 if focus.is_completed else 0) %}
+
+    {# \\ Блок каскада дочерних шагов #}
+    {% if focus.level.value in ['month', 'week'] %}
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div class="flex-1 max-w-md">
+                <div class="flex justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
+                    <span>Каскад шагов: <strong class="text-slate-700 dark:text-slate-200">{{ completed_count }} из {{ total_count }}</strong></span>
+                    <span class="font-semibold text-slate-700 dark:text-slate-200">{{ progress_pct }}%</span>
+                </div>
+                <div class="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
+                    <div class="bg-indigo-600 h-2 rounded-full transition-all duration-300" style="--w: {{ progress_pct }}%; width: var(--w)"></div>
+                </div>
+            </div>
+
+            <button type="button"
+                    onclick="document.getElementById('add-subtask-form').classList.toggle('hidden')"
+                    class="px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 text-sm font-medium transition-colors cursor-pointer shrink-0">
+                + Добавить шаг ({{ 'неделя' if focus.level.value == 'month' else 'день' }})
+            </button>
+        </div>
+
+        {# \\ Форма создания дочернего фокуса #}
+        <form id="add-subtask-form"
+              action="/focuses/create"
+              method="post"
+              class="hidden mb-5 p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-3">
+            <input type="hidden" name="parent_id" value="{{ focus.id }}">
+            <input type="hidden" name="level" value="{{ CHILD_LEVEL[focus.level.value] }}">
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="sm:col-span-2">
+                    <input type="text" name="title" required maxlength="150"
+                           placeholder="Название шага..."
+                           class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm">
+                </div>
+                <div>
+                    <input type="date" name="target_date" value="{{ focus.target_date.isoformat() }}" required
+                           class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm">
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2">
+                <button type="button"
+                        onclick="document.getElementById('add-subtask-form').classList.add('hidden')"
+                        class="px-3 py-1.5 text-xs text-slate-500 hover:text-slate-700 cursor-pointer">Отмена</button>
+                <button type="submit"
+                        class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium cursor-pointer">
+                    Сохранить шаг
+                </button>
+            </div>
+        </form>
+
+        {# \\ Список дочерних шагов #}
+        {% if subtasks %}
+        <div class="divide-y divide-slate-100 dark:divide-slate-700">
+            {% for sub in subtasks %}
+            <div class="py-3 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3 min-w-0">
+                    <form action="/focuses/{{ sub.id }}/toggle" method="post">
+                        <button type="submit"
+                                title="Переключить статус"
+                                class="w-5 h-5 rounded-md border flex items-center justify-center transition-colors cursor-pointer
+                                       {% if sub.is_completed %}
+                                           bg-emerald-500 border-emerald-500 text-white
+                                       {% else %}
+                                           border-slate-300 dark:border-slate-600 hover:border-indigo-500
+                                       {% endif %}">
+                            {% if sub.is_completed %}<span class="text-xs">✓</span>{% endif %}
+                        </button>
+                    </form>
+
+                    <a href="/focuses/{{ sub.id }}"
+                       class="text-sm font-medium truncate hover:text-indigo-600 dark:hover:text-indigo-400
+                              {% if sub.is_completed %}line-through text-slate-400{% endif %}">
+                        {{ sub.title }}
+                    </a>
+                </div>
+
+                <div class="flex items-center gap-3 shrink-0 text-xs text-slate-400">
+                    <span>{{ sub.target_date.strftime('%d.%m') }}</span>
+                    <a href="/focuses/{{ sub.id }}" class="text-indigo-600 dark:text-indigo-400 hover:underline">Открыть →</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-sm text-slate-500 dark:text-slate-400 py-4 text-center">
+            Шагов пока нет. Добавьте первый шаг для декомпозиции фокуса.
+        </p>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {# \\ Модальное окно завершения фокуса #}
+    <div id="complete-focus-modal"
+         onclick="if (event.target === this) this.classList.add('hidden')"
+         class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50">
+        <div class="bg-white dark:bg-slate-800 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-xl">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-lg font-bold">Завершить фокус</h2>
-                <button type="button" @click="showCompleteModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
+                <button type="button"
+                        onclick="document.getElementById('complete-focus-modal').classList.add('hidden')"
+                        class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
             </div>
 
             <form action="/focuses/{{ focus.id }}/complete" method="post" class="space-y-4">
@@ -202,7 +212,8 @@
                 </div>
 
                 <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" @click="showCompleteModal = false"
+                    <button type="button"
+                            onclick="document.getElementById('complete-focus-modal').classList.add('hidden')"
                             class="px-4 py-2 rounded-xl text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">
                         Отмена
                     </button>
@@ -214,6 +225,5 @@
             </form>
         </div>
     </div>
- </div>
- {% endblock %}
-
+</div>
+{% endblock %}

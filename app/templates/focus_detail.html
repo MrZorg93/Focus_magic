@@ -78,7 +78,7 @@
 
             <div>
                 <span class="text-xs text-slate-500 dark:text-slate-400 block">Завершено</span>
-                <span class="text-sm font-semibold">{{ focus.completed_at.strftime('%d.%m.%Y %H:%M') if focus.completed_at else 'В процессе' }}</span>
+                <span class="text-sm font-semibold">{{ (focus.completed_at | msk) if focus.completed_at else 'В процессе' }}</span>
             </div>
         </div>
 

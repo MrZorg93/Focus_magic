@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -17,6 +17,15 @@ from app.services.focus_service import FocusService
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
+
+def format_msk(dt: datetime | None, fmt: str = "%d.%m.%Y %H:%M") -> str:
+    if dt is None:
+        return ""
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(DEFAULT_TZ).strftime(fmt)
+
+templates.env.filters["msk"] = format_msk
 
 DEFAULT_TZ = ZoneInfo("Europe/Moscow")
 

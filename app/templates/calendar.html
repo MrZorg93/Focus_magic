@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}Календарь — Контроль фокусов{% endblock %}
+{% block nav_focuses %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700{% endblock %}
+{% block nav_calendar %}bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white font-medium{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Хлебные крошки, заголовок и листание месяцев -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-1">
+                Календарь / {{ current_month }}
+            </p>
+            <div class="flex items-center gap-3">
+                <h1 class="text-2xl font-bold tracking-tight">{{ current_month }}</h1>
+
+                <!-- Навигация по месяцам -->
+                <div class="inline-flex items-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-0.5">
+                    <a href="/calendar?year={{ prev_year }}&month={{ prev_month }}"
+                       title="Предыдущий месяц"
+                       class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                        ←
+                    </a>
+                    <a href="/calendar"
+                       class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                        Сегодня
+                    </a>
+                    <a href="/calendar?year={{ next_year }}&month={{ next_month }}"
+                       title="Следующий месяц"
+                       class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                        →
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Быстрый переход к спискам фокусов по уровням -->
+        <div class="inline-flex rounded-xl bg-white dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 self-start">
+            <a href="/calendar?year={{ selected_year }}&month={{ selected_month }}"
+               class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white">
+                Месяц
+            </a>
+            <a href="/focuses?level=week"
+               class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+                Неделя
+            </a>
+            <a href="/focuses?level=day"
+               class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+                День
+            </a>
+        </div>
+    </div>
+
+    <!-- Карточки статистики -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Фокусы дня -->
+        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div class="flex items-center justify-between">
+                <span class="text-sm font-medium text-slate-500 dark:text-slate-400">Фокусы дня</span>
+                <span class="text-xl font-bold text-indigo-600 dark:text-indigo-400">
+                    {{ analytics.summary.day_completion_rate }}%
+                </span>
+            </div>
+            <div class="mt-3 w-full bg-slate-100 dark:bg-slate-700 rounded-full h-1.5">
+                <div class="bg-indigo-600 h-1.5 rounded-full" style="width: {{ analytics.summary.day_completion_rate }}%"></div>
+            </div>
+            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                закрыто {{ analytics.summary.day_completed | default(0) }} из {{ analytics.summary.day_total | default(0) }}
+            </p>
+        </div>
+
+        <!-- Фокусы недели -->
+        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div class="flex items-center justify-between">
+                <span class="text-sm font-medium text-slate-500 dark:text-slate-400">Фокусы недели</span>
+                <span class="text-xl font-bold text-emerald-600 dark:text-emerald-400">
+                    {{ analytics.summary.week_completion_rate }}%
+                </span>
+            </div>
+            <div class="mt-3 w-full bg-slate-100 dark:bg-slate-700 rounded-full h-1.5">
+                <div class="bg-emerald-500 h-1.5 rounded-full" style="width: {{ analytics.summary.week_completion_rate }}%"></div>
+            </div>
+            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                закрыто {{ analytics.summary.week_completed | default(0) }} из {{ analytics.summary.week_total | default(0) }}
+            </p>
+        </div>
+
+        <!-- Фокусы месяца -->
+        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div class="flex items-center justify-between">
+                <span class="text-sm font-medium text-slate-500 dark:text-slate-400">Фокусы месяца</span>
+                <span class="text-xl font-bold text-amber-600 dark:text-amber-400">
+                    {{ analytics.summary.month_completion_rate }}%
+                </span>
+            </div>
+            <div class="mt-3 w-full bg-slate-100 dark:bg-slate-700 rounded-full h-1.5">
+                <div class="bg-amber-500 h-1.5 rounded-full" style="width: {{ analytics.summary.month_completion_rate }}%"></div>
+            </div>
+            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                закрыто {{ analytics.summary.month_completed | default(0) }} из {{ analytics.summary.month_total | default(0) }}
+            </p>
+        </div>
+    </div>
+
+    <!-- Сетка календаря -->
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+        <!-- Дни недели -->
+        <div class="grid grid-cols-7 border-b border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80">
+            {% for day in ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] %}
+            <div class="py-3 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
+                {{ day }}
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Ячейки дней -->
+        <div class="grid grid-cols-7 divide-x divide-y divide-slate-100 dark:divide-slate-700/70">
+            {% for _ in range(first_weekday | default(0)) %}
+            <div class="min-h-[96px] bg-slate-50/40 dark:bg-slate-900/20"></div>
+            {% endfor %}
+
+            {% for day, stats in analytics.daily.items() %}
+            {% set is_today = (today is defined and day == today) %}
+            <a href="/focuses?level=day&target_date={{ day.isoformat() }}"
+               class="min-h-[96px] p-2.5 flex flex-col justify-between transition-colors
+               {% if is_today %}
+                   bg-indigo-50/40 dark:bg-indigo-950/30 ring-1 ring-inset ring-indigo-500/50
+               {% else %}
+                   hover:bg-slate-50 dark:hover:bg-slate-700/40
+               {% endif %}">
+
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-medium {% if is_today %}w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs{% else %}text-slate-700 dark:text-slate-200{% endif %}">
+                        {{ day.day }}
+                    </span>
+
+                    {% if stats.duration_hours > 0 %}
+                    <span class="text-[11px] text-slate-400">{{ stats.duration_hours }} ч</span>
+                    {% endif %}
+                </div>
+
+                {% if stats.total > 0 %}
+                <div class="mt-2">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium
+                        {% if stats.completed == stats.total %}
+                            bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300
+                        {% else %}
+                            bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300
+                        {% endif %}">
+                        {{ stats.completed }}/{{ stats.total }} фокусов
+                    </span>
+                </div>
+                {% endif %}
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -15,8 +15,11 @@ from app.schemas.focus import FocusComplete, FocusCreate
 from app.services.analytics_service import AnalyticsService
 from app.services.focus_service import FocusService
 
+DEFAULT_TZ = ZoneInfo("Europe/Moscow")
+
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
+
 
 def format_msk(dt: datetime | None, fmt: str = "%d.%m.%Y %H:%M") -> str:
     if dt is None:
@@ -25,9 +28,8 @@ def format_msk(dt: datetime | None, fmt: str = "%d.%m.%Y %H:%M") -> str:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(DEFAULT_TZ).strftime(fmt)
 
-templates.env.filters["msk"] = format_msk
 
-DEFAULT_TZ = ZoneInfo("Europe/Moscow")
+templates.env.filters["msk"] = format_msk
 
 MONTHS_RU = {
     1: "Январь", 2: "Февраль", 3: "Март", 4: "Апрель",
@@ -35,8 +37,6 @@ MONTHS_RU = {
     9: "Сентябрь", 10: "Октябрь", 11: "Ноябрь", 12: "Декабрь",
 }
 
-
-# --- Зависимости авторизации ---
 
 class RequiresLoginException(Exception):
     """Исключение для перехвата неавторизованного доступа к HTML-страницам."""
@@ -47,14 +47,12 @@ optional_current_user = fastapi_users.current_user(optional=True, active=True)
 
 
 async def current_user_page(
-        user: User | None = Depends(optional_current_user),
+    user: User | None = Depends(optional_current_user),
 ) -> User:
     if not user:
         raise RequiresLoginException()
     return user
 
-
-# --- Публичные страницы и авторизация ---
 
 @router.get("/", response_class=HTMLResponse)
 async def index(user: User | None = Depends(optional_current_user)):
@@ -64,20 +62,20 @@ async def index(user: User | None = Depends(optional_current_user)):
 
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(
-        request: Request,
-        user: User | None = Depends(optional_current_user),
+    request: Request,
+    user: User | None = Depends(optional_current_user),
 ):
     if user:
         return RedirectResponse(url="/calendar", status_code=status.HTTP_302_FOUND)
 
     return templates.TemplateResponse(
-         request=request,
-         name="auth.html",
-         context={
-           "google_url": "/auth/google/authorize",
-           "yandex_url": "/auth/yandex/authorize",
-         },
-     )
+        request=request,
+        name="auth.html",
+        context={
+            "google_url": "/auth/google/authorize",
+            "yandex_url": "/auth/yandex/authorize",
+        },
+    )
 
 
 @router.post("/logout")
@@ -95,20 +93,18 @@ async def logout():
     return response
 
 
-# --- Защищенные страницы приложения ---
-
 @router.get("/calendar", response_class=HTMLResponse)
 async def calendar_page(
-        request: Request,
-        year: int | None = Query(default=None, ge=2000, le=2100),
-        month: int | None = Query(default=None, ge=1, le=12),
-        user: User = Depends(current_user_page),
-        db: AsyncSession = Depends(get_async_session),
+    request: Request,
+    year: int | None = Query(default=None, ge=2000, le=2100),
+    month: int | None = Query(default=None, ge=1, le=12),
+    user: User = Depends(current_user_page),
+    db: AsyncSession = Depends(get_async_session),
 ):
     now = datetime.now(DEFAULT_TZ)
     target_year = year or now.year
     target_month = month or now.month
-    first_weekday = date(target_year, target_month, 1).weekday()  # 0 = Пн, 6 = Вс
+    first_weekday = date(target_year, target_month, 1).weekday()
 
     analytics = await AnalyticsService.get_calendar(
         db=db,
@@ -124,6 +120,7 @@ async def calendar_page(
         name="calendar.html",
         context={
             "user": user,
+            "active_page": "calendar",
             "analytics": analytics,
             "current_month": f"{MONTHS_RU[target_month]} {target_year}",
             "selected_year": target_year,
@@ -140,11 +137,11 @@ async def calendar_page(
 
 @router.get("/focuses", response_class=HTMLResponse)
 async def focuses_page(
-        request: Request,
-        level: FocusLevel = Query(default=FocusLevel.MONTH),
-        target_date: date | None = Query(default=None),
-        user: User = Depends(current_user_page),
-        db: AsyncSession = Depends(get_async_session),
+    request: Request,
+    level: FocusLevel = Query(default=FocusLevel.MONTH),
+    target_date: date | None = Query(default=None),
+    user: User = Depends(current_user_page),
+    db: AsyncSession = Depends(get_async_session),
 ):
     today = datetime.now(DEFAULT_TZ).date()
     ref_date = target_date or today
@@ -169,6 +166,7 @@ async def focuses_page(
         name="focus_list.html",
         context={
             "user": user,
+            "active_page": "focuses",
             "today": today,
             "selected_date": target_date,
             "focuses": focuses,
@@ -178,16 +176,15 @@ async def focuses_page(
     )
 
 
-
 @router.post("/focuses/create")
 async def create_focus_form(
-        title: Annotated[str, Form(min_length=1, max_length=150)],
-        level: Annotated[FocusLevel, Form()],
-        target_date: Annotated[date, Form()],
-        description: Annotated[str | None, Form(max_length=500)] = None,
-        parent_id: Annotated[int | None, Form()] = None,
-        user: User = Depends(current_user_page),
-        db: AsyncSession = Depends(get_async_session),
+    title: Annotated[str, Form(min_length=1, max_length=150)],
+    level: Annotated[FocusLevel, Form()],
+    target_date: Annotated[date, Form()],
+    description: Annotated[str | None, Form(max_length=500)] = None,
+    parent_id: Annotated[int | None, Form()] = None,
+    user: User = Depends(current_user_page),
+    db: AsyncSession = Depends(get_async_session),
 ):
     clean_description = (
         description.strip() if description and description.strip() else None
@@ -209,17 +206,16 @@ async def create_focus_form(
 
     await FocusService.create(db=db, data=data, user_id=user.id)
 
-    # Если создавали дочерний шаг со страницы родителя — возвращаем обратно в родителя
     redirect_url = f"/focuses/{parent_id}" if parent_id else f"/focuses?level={level.value}"
     return RedirectResponse(url=redirect_url, status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get("/focuses/{focus_id}", response_class=HTMLResponse)
 async def focus_detail_page(
-        request: Request,
-        focus_id: int,
-        user: User = Depends(current_user_page),
-        db: AsyncSession = Depends(get_async_session),
+    request: Request,
+    focus_id: int,
+    user: User = Depends(current_user_page),
+    db: AsyncSession = Depends(get_async_session),
 ):
     focus = await FocusService.get_by_id(db=db, focus_id=focus_id, user_id=user.id)
     if not focus:
@@ -230,6 +226,7 @@ async def focus_detail_page(
         name="focus_detail.html",
         context={
             "user": user,
+            "active_page": "focuses",
             "focus": focus,
         },
     )
@@ -237,10 +234,11 @@ async def focus_detail_page(
 
 @router.post("/focuses/{focus_id}/complete")
 async def complete_focus_form(
-        focus_id: int,
-        result: Annotated[str | None, Form(max_length=500)] = None,
-        user: User = Depends(current_user_page),
-        db: AsyncSession = Depends(get_async_session),
+    focus_id: int,
+    result: Annotated[str | None, Form(max_length=500)] = None,
+    next_url: Annotated[str | None, Form()] = None,
+    user: User = Depends(current_user_page),
+    db: AsyncSession = Depends(get_async_session),
 ):
     clean_result = result.strip() if result and result.strip() else None
     await FocusService.complete(
@@ -249,17 +247,22 @@ async def complete_focus_form(
         data=FocusComplete(result=clean_result),
         user_id=user.id,
     )
+    redirect_url = (
+        next_url
+        if (next_url and next_url.startswith("/") and not next_url.startswith("//"))
+        else f"/focuses/{focus_id}"
+    )
     return RedirectResponse(
-        url=f"/focuses/{focus_id}",
+        url=redirect_url,
         status_code=status.HTTP_303_SEE_OTHER,
     )
 
 
 @router.post("/focuses/{focus_id}/reopen")
 async def reopen_focus_form(
-        focus_id: int,
-        user: User = Depends(current_user_page),
-        db: AsyncSession = Depends(get_async_session),
+    focus_id: int,
+    user: User = Depends(current_user_page),
+    db: AsyncSession = Depends(get_async_session),
 ):
     await FocusService.reopen(db=db, focus_id=focus_id, user_id=user.id)
     return RedirectResponse(
@@ -270,11 +273,16 @@ async def reopen_focus_form(
 
 @router.post("/focuses/{focus_id}/toggle")
 async def toggle_focus_form(
-        focus_id: int,
-        user: User = Depends(current_user_page),
-        db: AsyncSession = Depends(get_async_session),
+    focus_id: int,
+    next_url: Annotated[str | None, Form()] = None,
+    user: User = Depends(current_user_page),
+    db: AsyncSession = Depends(get_async_session),
 ):
     focus = await FocusService.toggle(db=db, focus_id=focus_id, user_id=user.id)
-    # Возвращаем на страницу родительского фокуса (если чекбокс нажали внутри каскада) или на сам фокус
-    redirect_url = f"/focuses/{focus.parent_id}" if focus.parent_id else f"/focuses/{focus.id}"
+    if next_url and next_url.startswith("/") and not next_url.startswith("//"):
+        redirect_url = next_url
+    elif focus.parent_id:
+        redirect_url = f"/focuses/{focus.parent_id}"
+    else:
+        redirect_url = f"/focuses/{focus.id}"
     return RedirectResponse(url=redirect_url, status_code=status.HTTP_303_SEE_OTHER)

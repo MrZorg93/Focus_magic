@@ -1,160 +1,342 @@
 {% extends "base.html" %}
 
 {% block title %}Календарь — Контроль фокусов{% endblock %}
-{% block nav_focuses %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700{% endblock %}
-{% block nav_calendar %}bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white font-medium{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
-    <!-- Хлебные крошки, заголовок и листание месяцев -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mb-1">
-                Календарь / {{ current_month }}
-            </p>
-            <div class="flex items-center gap-3">
-                <h1 class="text-2xl font-bold tracking-tight">{{ current_month }}</h1>
+<div class="relative">
+    <div id="calendar-workspace" class="flex flex-col lg:flex-row gap-6 items-start">
+        <div id="calendar-main-pane" class="w-full transition-all duration-200">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <div class="text-xs text-slate-400 mb-1">Календарь / {{ current_month }}</div>
+                    <div class="flex items-center gap-3">
+                        <h1 class="text-2xl font-bold">{{ current_month }}</h1>
+                        <div class="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-hidden text-sm">
+                            <a href="/calendar?year={{ prev_year }}&month={{ prev_month }}"
+                               class="px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">←</a>
+                            <a href="/calendar"
+                               class="px-3 py-1.5 border-x border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">Сегодня</a>
+                            <a href="/calendar?year={{ next_year }}&month={{ next_month }}"
+                               class="px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">→</a>
+                        </div>
+                    </div>
+                </div>
 
-                <!-- Навигация по месяцам -->
-                <div class="inline-flex items-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-0.5">
-                    <a href="/calendar?year={{ prev_year }}&month={{ prev_month }}"
-                       title="Предыдущий месяц"
-                       class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
-                        ←
-                    </a>
-                    <a href="/calendar"
-                       class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
-                        Сегодня
-                    </a>
-                    <a href="/calendar?year={{ next_year }}&month={{ next_month }}"
-                       title="Следующий месяц"
-                       class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
-                        →
-                    </a>
+                <div class="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1 text-sm self-start">
+                    <a href="/focuses?level=month" class="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">Месяц</a>
+                    <a href="/focuses?level=week" class="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">Неделя</a>
+                    <a href="/focuses?level=day" class="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">День</a>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4">
+                    <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2">
+                        <span>Фокусы дня</span>
+                        <span class="font-bold text-slate-900 dark:text-white">{{ analytics.summary.day_completion_rate }}%</span>
+                    </div>
+                    <div class="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-1.5 mb-2 overflow-hidden">
+                        <div class="bg-emerald-500 h-1.5 rounded-full" style="--w: {{ analytics.summary.day_completion_rate }}%; width: var(--w)"></div>
+                    </div>
+                    <div class="text-xs text-slate-400">
+                        закрыто {{ analytics.summary.day_completed | default(0) }} из {{ analytics.summary.day_total | default(0) }}
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4">
+                    <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2">
+                        <span>Фокусы недели</span>
+                        <span class="font-bold text-slate-900 dark:text-white">{{ analytics.summary.week_completion_rate }}%</span>
+                    </div>
+                    <div class="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-1.5 mb-2 overflow-hidden">
+                        <div class="bg-indigo-500 h-1.5 rounded-full" style="--w: {{ analytics.summary.week_completion_rate }}%; width: var(--w)"></div>
+                    </div>
+                    <div class="text-xs text-slate-400">
+                        закрыто {{ analytics.summary.week_completed | default(0) }} из {{ analytics.summary.week_total | default(0) }}
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4">
+                    <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2">
+                        <span>Фокусы месяца</span>
+                        <span class="font-bold text-slate-900 dark:text-white">{{ analytics.summary.month_completion_rate }}%</span>
+                    </div>
+                    <div class="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-1.5 mb-2 overflow-hidden">
+                        <div class="bg-amber-500 h-1.5 rounded-full" style="--w: {{ analytics.summary.month_completion_rate }}%; width: var(--w)"></div>
+                    </div>
+                    <div class="text-xs text-slate-400">
+                        закрыто {{ analytics.summary.month_completed | default(0) }} из {{ analytics.summary.month_total | default(0) }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                <div class="grid grid-cols-7 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80">
+                    {% for day in ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] %}
+                    <div class="py-2.5 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                        {{ day }}
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <div class="grid grid-cols-7">
+                    {% for _ in range(first_weekday | default(0)) %}
+                    <div class="min-h-[96px] p-2 border-b border-r border-slate-100 dark:border-slate-700/60 bg-slate-50/40 dark:bg-slate-900/20"></div>
+                    {% endfor %}
+
+                    {% for day, stats in analytics.daily.items() %}
+                    {% set is_today = (today is defined and day == today) %}
+                    <button type="button"
+                            data-date="{{ day.isoformat() }}"
+                            data-label="{{ day.strftime('%d.%m.%Y') }}"
+                            onclick="openDayDrawer(this.dataset.date, this.dataset.label)"
+                            class="calendar-day-cell text-left min-h-[96px] p-2.5 border-b border-r border-slate-100 dark:border-slate-700/60 hover:bg-indigo-50/60 dark:hover:bg-indigo-900/20 transition-colors flex flex-col justify-between cursor-pointer focus:outline-none">
+                        <div class="flex items-center justify-between w-full">
+                            <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold
+                                         {% if is_today %}
+                                             bg-indigo-600 text-white
+                                         {% else %}
+                                             text-slate-700 dark:text-slate-200
+                                         {% endif %}">
+                                {{ day.day }}
+                            </span>
+                            {% if stats.duration_hours > 0 %}
+                            <span class="text-[11px] text-slate-400 font-medium">{{ stats.duration_hours }} ч</span>
+                            {% endif %}
+                        </div>
+
+                        {% if stats.total > 0 %}
+                        <div class="mt-2 w-full">
+                            <span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium
+                                         {% if stats.completed == stats.total %}
+                                             bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300
+                                         {% else %}
+                                             bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300
+                                         {% endif %}">
+                                {{ stats.completed }}/{{ stats.total }} фокусов
+                            </span>
+                        </div>
+                        {% endif %}
+                    </button>
+                    {% endfor %}
                 </div>
             </div>
         </div>
-
-        <!-- Быстрый переход к спискам фокусов по уровням -->
-        <div class="inline-flex rounded-xl bg-white dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 self-start">
-            <a href="/calendar?year={{ selected_year }}&month={{ selected_month }}"
-               class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white">
-                Месяц
-            </a>
-            <a href="/focuses?level=week"
-               class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
-                Неделя
-            </a>
-            <a href="/focuses?level=day"
-               class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
-                День
-            </a>
-        </div>
-    </div>
-
-    <!-- Карточки статистики -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <!-- Фокусы дня -->
-        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-            <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-slate-500 dark:text-slate-400">Фокусы дня</span>
-                <span class="text-xl font-bold text-indigo-600 dark:text-indigo-400">
-                    {{ analytics.summary.day_completion_rate }}%
-                </span>
-            </div>
-            <div class="mt-3 w-full bg-slate-100 dark:bg-slate-700 rounded-full h-1.5">
-                <div class="bg-indigo-600 h-1.5 rounded-full" style="width: {{ analytics.summary.day_completion_rate }}%"></div>
-            </div>
-            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                закрыто {{ analytics.summary.day_completed | default(0) }} из {{ analytics.summary.day_total | default(0) }}
-            </p>
-        </div>
-
-        <!-- Фокусы недели -->
-        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-            <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-slate-500 dark:text-slate-400">Фокусы недели</span>
-                <span class="text-xl font-bold text-emerald-600 dark:text-emerald-400">
-                    {{ analytics.summary.week_completion_rate }}%
-                </span>
-            </div>
-            <div class="mt-3 w-full bg-slate-100 dark:bg-slate-700 rounded-full h-1.5">
-                <div class="bg-emerald-500 h-1.5 rounded-full" style="width: {{ analytics.summary.week_completion_rate }}%"></div>
-            </div>
-            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                закрыто {{ analytics.summary.week_completed | default(0) }} из {{ analytics.summary.week_total | default(0) }}
-            </p>
-        </div>
-
-        <!-- Фокусы месяца -->
-        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-            <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-slate-500 dark:text-slate-400">Фокусы месяца</span>
-                <span class="text-xl font-bold text-amber-600 dark:text-amber-400">
-                    {{ analytics.summary.month_completion_rate }}%
-                </span>
-            </div>
-            <div class="mt-3 w-full bg-slate-100 dark:bg-slate-700 rounded-full h-1.5">
-                <div class="bg-amber-500 h-1.5 rounded-full" style="width: {{ analytics.summary.month_completion_rate }}%"></div>
-            </div>
-            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                закрыто {{ analytics.summary.month_completed | default(0) }} из {{ analytics.summary.month_total | default(0) }}
-            </p>
-        </div>
-    </div>
-
-    <!-- Сетка календаря -->
-    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-        <!-- Дни недели -->
-        <div class="grid grid-cols-7 border-b border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80">
-            {% for day in ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] %}
-            <div class="py-3 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
-                {{ day }}
-            </div>
-            {% endfor %}
-        </div>
-
-        <!-- Ячейки дней -->
-        <div class="grid grid-cols-7 divide-x divide-y divide-slate-100 dark:divide-slate-700/70">
-            {% for _ in range(first_weekday | default(0)) %}
-            <div class="min-h-[96px] bg-slate-50/40 dark:bg-slate-900/20"></div>
-            {% endfor %}
-
-            {% for day, stats in analytics.daily.items() %}
-            {% set is_today = (today is defined and day == today) %}
-            <a href="/focuses?level=day&target_date={{ day.isoformat() }}"
-               class="min-h-[96px] p-2.5 flex flex-col justify-between transition-colors
-               {% if is_today %}
-                   bg-indigo-50/40 dark:bg-indigo-950/30 ring-1 ring-inset ring-indigo-500/50
-               {% else %}
-                   hover:bg-slate-50 dark:hover:bg-slate-700/40
-               {% endif %}">
-
-                <div class="flex items-center justify-between">
-                    <span class="text-sm font-medium {% if is_today %}w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs{% else %}text-slate-700 dark:text-slate-200{% endif %}">
-                        {{ day.day }}
-                    </span>
-
-                    {% if stats.duration_hours > 0 %}
-                    <span class="text-[11px] text-slate-400">{{ stats.duration_hours }} ч</span>
-                    {% endif %}
+        <aside id="day-drawer"
+               class="hidden w-full lg:w-1/2 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm lg:sticky lg:top-20 min-h-[540px] flex flex-col">
+            <div class="flex items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-700">
+                <div>
+                    <div class="text-xs text-slate-400">Фокусы выбранного дня</div>
+                    <h2 id="drawer-date-title" class="text-lg font-bold">—</h2>
                 </div>
 
-                {% if stats.total > 0 %}
-                <div class="mt-2">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium
-                        {% if stats.completed == stats.total %}
-                            bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300
-                        {% else %}
-                            bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300
-                        {% endif %}">
-                        {{ stats.completed }}/{{ stats.total }} фокусов
-                    </span>
+                <div class="flex items-center gap-2">
+                    <a id="drawer-full-link"
+                       href="/focuses?level=day"
+                       class="px-3 py-1.5 rounded-xl text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors">
+                        Открыть списком
+                    </a>
+                    <button type="button"
+                            onclick="hideDayDrawer()"
+                            class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium transition-colors cursor-pointer">
+                        Скрыть →
+                    </button>
                 </div>
-                {% endif %}
-            </a>
-            {% endfor %}
-        </div>
+            </div>
+
+            <form id="drawer-create-form" class="mt-4 flex gap-2">
+                <input type="text"
+                       id="drawer-new-title"
+                       required
+                       maxlength="150"
+                       placeholder="Новый фокус на этот день..."
+                       class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-sm">
+                <button type="submit"
+                        class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors cursor-pointer shrink-0">
+                    + Добавить
+                </button>
+            </form>
+
+            <div id="drawer-focus-list" class="mt-4 flex-1 divide-y divide-slate-100 dark:divide-slate-700 overflow-y-auto">
+                <p class="text-sm text-slate-400 py-8 text-center">Выберите дату в календаре</p>
+            </div>
+        </aside>
     </div>
+
+    <button type="button"
+            id="day-drawer-tab"
+            onclick="restoreDayDrawer()"
+            title="Показать фокусы выбранного дня"
+            class="hidden fixed right-0 top-1/2 -translate-y-1/2 z-40 px-2.5 py-4 rounded-l-2xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg text-xs font-semibold tracking-wide cursor-pointer">
+        <span class="block [writing-mode:vertical-rl] rotate-180" id="drawer-tab-label">Фокусы дня</span>
+    </button>
 </div>
+
+<script>
+    (function () {
+        let activeDate = null;
+
+        const mainPane = document.getElementById('calendar-main-pane');
+        const drawer = document.getElementById('day-drawer');
+        const drawerTab = document.getElementById('day-drawer-tab');
+        const tabLabel = document.getElementById('drawer-tab-label');
+        const titleEl = document.getElementById('drawer-date-title');
+        const fullLinkEl = document.getElementById('drawer-full-link');
+        const listEl = document.getElementById('drawer-focus-list');
+        const formEl = document.getElementById('drawer-create-form');
+        const inputEl = document.getElementById('drawer-new-title');
+
+        function highlightCell(dateStr) {
+            document.querySelectorAll('.calendar-day-cell').forEach(function (btn) {
+                if (btn.dataset.date === dateStr) {
+                    btn.classList.add('ring-2', 'ring-inset', 'ring-indigo-500', 'bg-indigo-50/70', 'dark:bg-indigo-900/30');
+                } else {
+                    btn.classList.remove('ring-2', 'ring-inset', 'ring-indigo-500', 'bg-indigo-50/70', 'dark:bg-indigo-900/30');
+                }
+            });
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str || '';
+            return div.innerHTML;
+        }
+
+        async function loadDayFocuses(dateStr) {
+            const [yearStr, monthStr] = dateStr.split('-');
+            const year = parseInt(yearStr, 10);
+            const month = parseInt(monthStr, 10);
+
+            listEl.innerHTML = '<p class="text-sm text-slate-400 py-8 text-center">Загрузка...</p>';
+
+            try {
+                const url = `/api/focuses?year=${year}&month=${month}&level=day&target_date=${encodeURIComponent(dateStr)}`;
+                const resp = await fetch(url, { credentials: 'same-origin' });
+                if (!resp.ok) {
+                    listEl.innerHTML = '<p class="text-sm text-rose-500 py-8 text-center">Не удалось загрузить фокусы</p>';
+                    return;
+                }
+                const items = await resp.json();
+                renderFocusRows(items);
+            } catch (e) {
+                listEl.innerHTML = '<p class="text-sm text-rose-500 py-8 text-center">Ошибка сети при загрузке</p>';
+            }
+        }
+
+        function renderFocusRows(items) {
+            if (!items || items.length === 0) {
+                listEl.innerHTML = '<p class="text-sm text-slate-400 py-10 text-center">На этот день фокусов пока нет.</p>';
+                return;
+            }
+
+            listEl.innerHTML = items.map(function (item) {
+                const done = Boolean(item.is_completed);
+                const statusBadge = done
+                    ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 shrink-0">Завершён</span>'
+                    : '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 shrink-0">В работе</span>';
+
+                const closeBtn = done
+                    ? ''
+                    : `<button type="button" onclick="completeDrawerFocus(${item.id})" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-colors cursor-pointer shrink-0">✓ Закрыть</button>`;
+
+                return `
+                    <div class="py-3 flex items-center justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2 mb-0.5">
+                                ${statusBadge}
+                                <a href="/focuses/${item.id}"
+                                   class="text-sm font-medium truncate hover:text-indigo-600 dark:hover:text-indigo-400 ${done ? 'line-through text-slate-400' : ''}">
+                                    ${escapeHtml(item.title)}
+                                </a>
+                            </div>
+                            ${item.description ? `<p class="text-xs text-slate-500 dark:text-slate-400 truncate">${escapeHtml(item.description)}</p>` : ''}
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            ${closeBtn}
+                            <a href="/focuses/${item.id}" class="text-xs text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400">→</a>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.openDayDrawer = function (dateStr, labelStr) {
+            activeDate = dateStr;
+
+            titleEl.textContent = labelStr;
+            fullLinkEl.href = `/focuses?level=day&target_date=${encodeURIComponent(dateStr)}`;
+            if (tabLabel) tabLabel.textContent = `Фокусы · ${labelStr}`;
+
+            mainPane.classList.add('lg:w-1/2');
+            drawer.classList.remove('hidden');
+            drawerTab.classList.add('hidden');
+
+            highlightCell(dateStr);
+            loadDayFocuses(dateStr);
+        };
+
+        window.hideDayDrawer = function () {
+            drawer.classList.add('hidden');
+            mainPane.classList.remove('lg:w-1/2');
+            if (activeDate) {
+                drawerTab.classList.remove('hidden');
+            }
+        };
+
+        window.restoreDayDrawer = function () {
+            if (!activeDate) return;
+            mainPane.classList.add('lg:w-1/2');
+            drawer.classList.remove('hidden');
+            drawerTab.classList.add('hidden');
+        };
+
+        window.completeDrawerFocus = async function (focusId) {
+            try {
+                const resp = await fetch(`/api/focuses/${focusId}/complete`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ result: null }),
+                });
+                if (resp.ok && activeDate) {
+                    await loadDayFocuses(activeDate);
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        };
+
+        if (formEl) {
+            formEl.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                if (!activeDate) return;
+                const title = inputEl.value.trim();
+                if (!title) return;
+
+                               try {
+                    const resp = await fetch('/api/focuses', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({
+                            title: title,
+                            target_date: activeDate,
+                            level: 'day',
+                        }),
+                    });
+                    if (resp.ok) {
+                        inputEl.value = '';
+                        await loadDayFocuses(activeDate);
+                    } else {
+                        const err = await resp.json().catch(function () { return {}; });
+                        alert(err.detail || 'Не удалось создать фокус (проверьте, что дата не в прошлом)');
+                    }
+                } catch (err) {
+                    console.error(err);
+                }
+            });
+        }
+    })();
+</script>
 {% endblock %}
+

@@ -1,5 +1,5 @@
 import calendar
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, timezone
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,12 +11,13 @@ from app.schemas.focus import FocusComplete, FocusCreate
 
 DEFAULT_TZ = ZoneInfo("Europe/Moscow")
 
+
 # noinspection PyClassHasNoInit
 class FocusService:
 
     @staticmethod
     async def _get_parent_or_404(
-            db: AsyncSession, parent_id: int | None, expected_level: FocusLevel, user_id: int
+        db: AsyncSession, parent_id: int | None, expected_level: FocusLevel, user_id: int
     ) -> Focus:
         if parent_id is None:
             raise HTTPException(
@@ -42,7 +43,7 @@ class FocusService:
 
     @classmethod
     async def get_by_id(
-            cls, db: AsyncSession, focus_id: int, user_id: int
+        cls, db: AsyncSession, focus_id: int, user_id: int
     ) -> Focus | None:
         stmt = (
             select(Focus)
@@ -57,28 +58,30 @@ class FocusService:
 
     @classmethod
     async def get_focuses(
-            cls,
-            db: AsyncSession,
-            user_id: int,
-            year: int,
-            month: int,
-            level: FocusLevel | None = FocusLevel.MONTH,
-            target_date: date | None = None,
+        cls,
+        db: AsyncSession,
+        user_id: int,
+        year: int,
+        month: int,
+        level: FocusLevel | None = FocusLevel.MONTH,
+        target_date: date | None = None,
     ) -> list[Focus]:
-        stmt = select(Focus).where(Focus.user_id == user_id)
+        stmt = (
+            select(Focus)
+            .options(selectinload(Focus.children))
+            .where(Focus.user_id == user_id)
+        )
 
         if target_date is not None:
-            # Фильтруем строго по выбранному дню из календаря
             stmt = stmt.where(Focus.target_date == target_date)
         else:
-            # Иначе берем весь диапазон выбранного месяца
             _, last_day = calendar.monthrange(year, month)
             start_date = date(year, month, 1)
             end_date = date(year, month, last_day)
             stmt = stmt.where(
                 Focus.target_date >= start_date,
                 Focus.target_date <= end_date,
-                )
+            )
 
         if level is not None:
             stmt = stmt.where(Focus.level == level)
@@ -94,7 +97,6 @@ class FocusService:
 
     @classmethod
     async def create(cls, db: AsyncSession, data: FocusCreate, user_id: int) -> Focus:
-        # 1. Валидация каскада с обращением к БД
         if data.parent_id is not None:
             if data.level == FocusLevel.WEEK:
                 await cls._get_parent_or_404(db, data.parent_id, FocusLevel.MONTH, user_id)
@@ -106,7 +108,6 @@ class FocusService:
                 detail="Фокус уровня MONTH не может иметь parent_id",
             )
 
-        # 2. Расчёт start_time для DAY
         start_time = None
         if data.level == FocusLevel.DAY:
             start_time = datetime.now(timezone.utc)
@@ -128,7 +129,7 @@ class FocusService:
 
     @classmethod
     async def complete(
-            cls, db: AsyncSession, focus_id: int, data: FocusComplete, user_id: int
+        cls, db: AsyncSession, focus_id: int, data: FocusComplete, user_id: int
     ) -> Focus:
         result = await db.execute(
             select(Focus).where(Focus.id == focus_id, Focus.user_id == user_id)
@@ -168,6 +169,8 @@ class FocusService:
         focus.is_completed = False
         focus.completed_at = None
         focus.duration_hours = None
+        if focus.level == FocusLevel.DAY:
+            focus.start_time = datetime.now(timezone.utc)
 
         await db.commit()
         await db.refresh(focus)

@@ -1,7 +1,7 @@
 import enum
 from datetime import date, datetime, time, timezone
 from sqlalchemy import (
-    Boolean, Date, DateTime, Enum, Float, ForeignKey, String, Time
+    Boolean, Date, DateTime, Enum, Float, Integer, ForeignKey, String, Time
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from typing import Optional
@@ -27,6 +27,13 @@ class Focus(Base):
     level: Mapped[FocusLevel] = mapped_column(Enum(FocusLevel), nullable=False)
     title: Mapped[str] = mapped_column(String(150), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(String(500))
+
+     # --- НОВЫЕ ПОЛЯ ПОД ОБНОВЛЁННЫЙ CJM ---
+    expected_result: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)  # <-- НОВОЕ
+    planned_minutes: Mapped[int] = mapped_column(Integer, default=60, server_default="60", nullable=False)  # <-- НОВОЕ
+    scheduled_hour: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)  # <-- НОВОЕ (час 0..23 для таймлайна)
+    # ---------------------------------------
+
     target_date: Mapped[date] = mapped_column(Date, nullable=False)
 
     is_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

@@ -11,6 +11,11 @@ DEFAULT_TZ = ZoneInfo("Europe/Moscow")
 class FocusBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=150)
     description: Optional[str] = Field(None, max_length=500)
+    # --- Новые поля CJM ---
+    expected_result: Optional[str] = Field(None, max_length=500)
+    planned_minutes: int = Field(default=60, ge=5, le=720)
+    scheduled_hour: Optional[int] = Field(None, ge=0, le=23)
+    # ----------------------
     target_date: date
     level: FocusLevel
     parent_id: Optional[int] = None
@@ -27,10 +32,6 @@ class FocusCreate(FocusBase):
 
     @model_validator(mode="after")
     def validate_parent_level(self) -> "FocusCreate":
-        if self.level == FocusLevel.WEEK and self.parent_id is None:
-            raise ValueError("Фокус уровня WEEK обязан иметь parent_id (MONTH)")
-        if self.level == FocusLevel.DAY and self.parent_id is None:
-            raise ValueError("Фокус уровня DAY обязан иметь parent_id (WEEK)")
         if self.level == FocusLevel.MONTH and self.parent_id is not None:
             raise ValueError("Фокус уровня MONTH не может иметь parent_id")
         return self
@@ -39,6 +40,11 @@ class FocusCreate(FocusBase):
 class FocusUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=150)
     description: Optional[str] = Field(None, max_length=500)
+    # --- Новые поля CJM ---
+    expected_result: Optional[str] = Field(None, max_length=500)
+    planned_minutes: Optional[int] = Field(None, ge=5, le=720)
+    scheduled_hour: Optional[int] = Field(None, ge=0, le=23)
+    # ----------------------
     target_date: Optional[date] = None
     is_completed: Optional[bool] = None
     result: Optional[str] = Field(None, max_length=500)

@@ -1,0 +1,5 @@
+На всякий случай напомню об одном важном моменте при работе со статическим Tailwind CSS (app/static/css/tailwind.css):
+• Если вы заменили app/templates/focus_detail.html (или focus_list.html) после последней сборки CSS, 
+    выполните один раз пересборку из корня проекта (C:\projects\Focus_magic), 
+    чтобы в tailwind.css попали классы из новых шаблонов:powershell
+tailwindcss -i app\static\css\input.css -o app\static\css\tailwind.css --minify

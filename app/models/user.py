@@ -31,6 +31,14 @@ class User(SQLAlchemyBaseUserTable[int], Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_superuser: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+        # Новые настройки пользователя (Экран 12)
+    daily_budget_minutes: Mapped[int] = mapped_column(
+        Integer, default=90, server_default="90", nullable=False
+    )
+    timezone: Mapped[str] = mapped_column(
+        String(50), default="Europe/Moscow", server_default="Europe/Moscow", nullable=False
+    )
+
 
     oauth_accounts: Mapped[list[OAuthAccount]] = relationship(
         "OAuthAccount",

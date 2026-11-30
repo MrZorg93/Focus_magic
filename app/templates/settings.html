@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Настройки — Контроль фокусов{% endblock %}
+
+{% block header_breadcrumb %}
+    Настройки / <span class="text-slate-900 dark:text-white">Профиль и бюджет</span>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto space-y-6">
+
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight">Настройки</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            Параметры расчёта перегрузки дня и отображения таймлайна.
+        </p>
+    </div>
+
+    {% if saved %}
+    <div class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-sm text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+        <span>✓</span>
+        <span>Настройки успешно сохранены.</span>
+    </div>
+    {% endif %}
+
+    <form action="/settings" method="post"
+          class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 space-y-5">
+
+        <div>
+            <label for="daily_budget_minutes" class="block text-sm font-medium mb-1">
+                Дневной бюджет времени на фокусы (минут)
+            </label>
+            <input type="number"
+                   id="daily_budget_minutes"
+                   name="daily_budget_minutes"
+                   min="15"
+                   max="720"
+                   step="15"
+                   value="{{ user.daily_budget_minutes }}"
+                   required
+                   class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+            <p class="text-xs text-slate-400 mt-1.5">
+                Используется при создании фокуса (Шаг 3) и в календаре для предупреждения о перегрузке дня.
+            </p>
+        </div>
+
+        <div>
+            <label for="timezone" class="block text-sm font-medium mb-1">Часовой пояс</label>
+            <select id="timezone"
+                    name="timezone"
+                    class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                {% set timezones = [
+                    ('Europe/Kaliningrad', 'UTC+2 (Калининград)'),
+                    ('Europe/Moscow', 'UTC+3 (Москва)'),
+                    ('Europe/Samara', 'UTC+4 (Самара)'),
+                    ('Asia/Yekaterinburg', 'UTC+5 (Екатеринбург)'),
+                    ('Asia/Novosibirsk', 'UTC+7 (Новосибирск)'),
+                    ('Asia/Vladivostok', 'UTC+10 (Владивосток)')
+                ] %}
+                {% for tz_val, tz_label in timezones %}
+                <option value="{{ tz_val }}" {% if user.timezone == tz_val %}selected{% endif %}>
+                    {{ tz_label }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between">
+            <span class="text-xs text-slate-400">Аккаунт: {{ user.email }}</span>
+            <button type="submit"
+                    class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors cursor-pointer">
+                Сохранить изменения
+            </button>
+        </div>
+    </form>
+
+</div>
+{% endblock %}

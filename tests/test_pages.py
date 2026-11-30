@@ -26,6 +26,10 @@ async def test_unauthenticated_redirects_to_login(anon_client: AsyncClient):
 
 
 async def test_calendar_and_focus_list_pages_render(client: AsyncClient):
+    home_resp = await client.get("/")
+    assert home_resp.status_code == 200
+    assert "Сегодняшний фокус" in home_resp.text
+
     cal_resp = await client.get("/calendar")
     assert cal_resp.status_code == 200
     assert "Календарь" in cal_resp.text
@@ -33,6 +37,14 @@ async def test_calendar_and_focus_list_pages_render(client: AsyncClient):
     list_resp = await client.get("/focuses")
     assert list_resp.status_code == 200
     assert "Фокусы на месяц" in list_resp.text
+
+    analytics_resp = await client.get("/analytics")
+    assert analytics_resp.status_code == 200
+    assert "Аналитика продуктивности" in analytics_resp.text
+
+    settings_resp = await client.get("/settings")
+    assert settings_resp.status_code == 200
+    assert "Настройки" in settings_resp.text
 
 
 async def test_html_cascade_flow_create_toggle_complete_reopen(
@@ -47,6 +59,8 @@ async def test_html_cascade_flow_create_toggle_complete_reopen(
             "title": "Запустить релиз",
             "level": "month",
             "target_date": target,
+            "expected_result": "Релиз в продакшене",
+            "planned_minutes": "120",
             "description": "Описание месяца",
         },
         follow_redirects=False,
@@ -58,6 +72,8 @@ async def test_html_cascade_flow_create_toggle_complete_reopen(
         select(Focus).where(Focus.user_id == test_user.id, Focus.title == "Запустить релиз")
     )
     month_focus = result.scalar_one()
+    assert month_focus.expected_result == "Релиз в продакшене"
+    assert month_focus.planned_minutes == 120
 
     # 2. Создание дочернего шага недели со страницы деталей
     create_week = await client.post(
@@ -101,3 +117,19 @@ async def test_html_cascade_flow_create_toggle_complete_reopen(
         f"/focuses/{month_focus.id}/reopen", follow_redirects=False
     )
     assert reopen_resp.status_code == 303
+
+
+async def test_settings_form_updates_user_preferences(
+    client: AsyncClient, db_session: AsyncSession, test_user: User
+):
+    resp = await client.post(
+        "/settings",
+        data={"daily_budget_minutes": "150", "timezone": "Asia/Yekaterinburg"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/settings?saved=true"
+
+    await db_session.refresh(test_user)
+    assert test_user.daily_budget_minutes == 150
+    assert test_user.timezone == "Asia/Yekaterinburg"

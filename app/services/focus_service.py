@@ -7,7 +7,7 @@ from sqlalchemy.orm import selectinload
 from zoneinfo import ZoneInfo
 
 from app.models.focus import Focus, FocusLevel
-from app.schemas.focus import FocusComplete, FocusCreate
+from app.schemas.focus import FocusComplete, FocusCreate, FocusUpdate
 
 DEFAULT_TZ = ZoneInfo("Europe/Moscow")
 
@@ -17,12 +17,15 @@ class FocusService:
 
     @staticmethod
     async def _get_parent_or_404(
-        db: AsyncSession, parent_id: int | None, expected_level: FocusLevel, user_id: int
+        db: AsyncSession,
+        parent_id: int | None,
+        allowed_levels: tuple[FocusLevel, ...],
+        user_id: int,
     ) -> Focus:
         if parent_id is None:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=f"Для данного уровня требуется родительский фокус уровня {expected_level.value}",
+                detail="Не указан parent_id",
             )
 
         result = await db.execute(
@@ -34,10 +37,11 @@ class FocusService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Родительский фокус id={parent_id} не найден",
             )
-        if parent.level != expected_level:
+        if parent.level not in allowed_levels:
+            allowed_str = ", ".join(lvl.value for lvl in allowed_levels)
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=f"Родитель должен иметь level={expected_level.value}, получен {parent.level.value}",
+                detail=f"Родитель должен иметь уровень из ({allowed_str}), получен {parent.level.value}",
             )
         return parent
 
@@ -96,12 +100,30 @@ class FocusService:
         return list(result.scalars().all())
 
     @classmethod
+    async def get_parent_candidates(cls, db: AsyncSession, user_id: int) -> list[Focus]:
+        """Возвращает активные фокусы месяца и недели для привязки на Шаге 2 (CJM-05)."""
+        stmt = (
+            select(Focus)
+            .where(
+                Focus.user_id == user_id,
+                Focus.is_completed.is_(False),
+                Focus.level.in_([FocusLevel.MONTH, FocusLevel.WEEK]),
+            )
+            .order_by(Focus.target_date.desc(), Focus.id.desc())
+        )
+        result = await db.execute(stmt)
+        return list(result.scalars().all())
+
+    @classmethod
     async def create(cls, db: AsyncSession, data: FocusCreate, user_id: int) -> Focus:
         if data.parent_id is not None:
             if data.level == FocusLevel.WEEK:
-                await cls._get_parent_or_404(db, data.parent_id, FocusLevel.MONTH, user_id)
+                await cls._get_parent_or_404(db, data.parent_id, (FocusLevel.MONTH,), user_id)
             elif data.level == FocusLevel.DAY:
-                await cls._get_parent_or_404(db, data.parent_id, FocusLevel.WEEK, user_id)
+                # По CJM-05 день можно привязать и к неделе, и напрямую к месяцу
+                await cls._get_parent_or_404(
+                    db, data.parent_id, (FocusLevel.WEEK, FocusLevel.MONTH), user_id
+                )
         elif data.level == FocusLevel.MONTH and data.parent_id is not None:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -118,11 +140,49 @@ class FocusService:
             level=data.level,
             title=data.title,
             description=data.description,
+            expected_result=data.expected_result,
+            planned_minutes=data.planned_minutes,
+            scheduled_hour=data.scheduled_hour,
             target_date=data.target_date,
             start_time=start_time,
             is_completed=False,
         )
         db.add(focus)
+        await db.commit()
+        await db.refresh(focus)
+        return focus
+
+    @classmethod
+    async def update(
+        cls, db: AsyncSession, focus_id: int, data: FocusUpdate, user_id: int
+    ) -> Focus:
+        """Обновление фокуса из карточки (Экран 08)."""
+        result = await db.execute(
+            select(Focus).where(Focus.id == focus_id, Focus.user_id == user_id)
+        )
+        focus = result.scalar_one_or_none()
+        if not focus:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Фокус не найден")
+
+        update_data = data.model_dump(exclude_unset=True)
+        for field, value in update_data.items():
+            setattr(focus, field, value)
+
+        await db.commit()
+        await db.refresh(focus)
+        return focus
+
+    @classmethod
+    async def start_timer(cls, db: AsyncSession, focus_id: int, user_id: int) -> Focus:
+        """Фиксация старта таймера фокусировки на Главной (Экран 02)."""
+        result = await db.execute(
+            select(Focus).where(Focus.id == focus_id, Focus.user_id == user_id)
+        )
+        focus = result.scalar_one_or_none()
+        if not focus:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Фокус не найден")
+
+        focus.start_time = datetime.now(timezone.utc)
         await db.commit()
         await db.refresh(focus)
         return focus

@@ -1,3 +1,4 @@
+# JSON API для графиков и экспорта CSV
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,4 +17,10 @@ async def calendar(
         db: AsyncSession = Depends(get_async_session),
         user: User = Depends(current_user),
 ):
-    return await AnalyticsService.get_calendar(db, user.id, year, month)
+    return await AnalyticsService.get_calendar(
+        db=db,
+        user_id=user.id,
+        year=year,
+        month=month,
+        daily_budget_minutes=user.daily_budget_minutes,
+    )

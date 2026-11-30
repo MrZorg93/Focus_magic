@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Аналитика — Контроль фокусов{% endblock %}
+
+{% block header_breadcrumb %}
+    Аналитика / <span class="text-slate-900 dark:text-white">{{ current_month }}</span>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Заголовок и выгрузка -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight">Аналитика продуктивности</h1>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                Период: <strong class="text-slate-700 dark:text-slate-200">{{ current_month }}</strong> · Дневной бюджет: {{ analytics.daily_budget_minutes }} мин
+            </p>
+        </div>
+        <a href="/calendar"
+           class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors text-center">
+            Открыть календарь →
+        </a>
+    </div>
+
+    <!-- Ключевые метрики CJM-16 -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5">
+            <div class="text-xs font-medium text-slate-400 mb-1">Среднее время фокуса</div>
+            <div class="text-2xl font-bold text-slate-900 dark:text-white">{{ analytics.summary.avg_focus_minutes }} мин</div>
+            <div class="text-xs text-slate-500 mt-1">по закрытым фокусам дня</div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5">
+            <div class="text-xs font-medium text-slate-400 mb-1">Выполнено фокусов дня</div>
+            <div class="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
+                {{ analytics.summary.day_completed }} / {{ analytics.summary.day_total }}
+            </div>
+            <div class="text-xs text-slate-500 mt-1">результативность {{ analytics.summary.day_completion_rate }}%</div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5">
+            <div class="text-xs font-medium text-slate-400 mb-1">Соблюдение бюджета</div>
+            <div class="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                {{ analytics.summary.budget_adherence_rate }}%
+            </div>
+            <div class="text-xs text-slate-500 mt-1">дней без перегрузки</div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5">
+            <div class="text-xs font-medium text-slate-400 mb-1">План / Факт за месяц</div>
+            <div class="text-2xl font-bold text-slate-900 dark:text-white">
+                {{ analytics.summary.actual_minutes_total }} / {{ analytics.summary.planned_minutes_total }} мин
+            </div>
+            <div class="text-xs text-slate-500 mt-1">суммарный объём работы</div>
+        </div>
+    </div>
+
+    <!-- Прогресс по уровням каскада -->
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 space-y-5">
+        <h2 class="text-base font-bold">Выполнение по уровням</h2>
+
+        {% set bars = [
+            ('Фокусы месяца', analytics.summary.month_completed, analytics.summary.month_total, analytics.summary.month_completion_rate),
+            ('Фокусы недели', analytics.summary.week_completed, analytics.summary.week_total, analytics.summary.week_completion_rate),
+            ('Фокусы дня', analytics.summary.day_completed, analytics.summary.day_total, analytics.summary.day_completion_rate)
+        ] %}
+
+        <div class="space-y-4">
+            {% for label, comp, tot, rate in bars %}
+            <div>
+                <div class="flex items-center justify-between text-sm mb-1.5">
+                    <span class="font-medium">{{ label }}</span>
+                    <span class="text-slate-500">{{ comp }} из {{ tot }} (<strong class="text-slate-900 dark:text-white">{{ rate }}%</strong>)</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden">
+                    <div class="h-full rounded-full bg-indigo-600 transition-all" style="width: {{ rate }}%"></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+</div>
+{% endblock %}

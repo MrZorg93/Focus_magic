@@ -1,3 +1,4 @@
+# JSON API фокусов + эндпоинты таймера (/start, /pause)
 from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -5,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import current_user, get_async_session
 from app.models.focus import FocusLevel
 from app.models.user import User
-from app.schemas.focus import FocusComplete, FocusCreate, FocusRead
+from app.schemas.focus import FocusComplete, FocusCreate, FocusRead, FocusUpdate
 from app.services.focus_service import FocusService
 
 # Убираем prefix, так как он уже задан в main.py: app.include_router(focuses.router, prefix="/api/focuses")
@@ -51,6 +52,24 @@ async def create_focus(
 ):
     return await FocusService.create(db, data, user.id)
 
+@router.patch("/{focus_id}", response_model=FocusRead)
+async def update_focus(
+        focus_id: int,
+        data: FocusUpdate,
+        db: AsyncSession = Depends(get_async_session),
+        user: User = Depends(current_user),
+):
+    return await FocusService.update(db, focus_id, data, user.id)
+
+
+@router.post("/{focus_id}/start", response_model=FocusRead)
+async def start_focus_timer(
+        focus_id: int,
+        db: AsyncSession = Depends(get_async_session),
+        user: User = Depends(current_user),
+):
+    return await FocusService.start_timer(db, focus_id, user.id)
+
 
 @router.post("/{focus_id}/complete", response_model=FocusRead)
 async def complete_focus(
@@ -60,3 +79,12 @@ async def complete_focus(
         user: User = Depends(current_user),
 ):
     return await FocusService.complete(db, focus_id, data, user.id)
+
+
+@router.post("/{focus_id}/reopen", response_model=FocusRead)
+async def reopen_focus(
+        focus_id: int,
+        db: AsyncSession = Depends(get_async_session),
+        user: User = Depends(current_user),
+):
+    return await FocusService.reopen(db, focus_id, user.id)

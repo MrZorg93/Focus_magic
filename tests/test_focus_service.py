@@ -65,15 +65,32 @@ async def test_cascade_rejects_wrong_parent_level(
         user_id=test_user.id,
     )
 
-    # Попытка привязать DAY напрямую к MONTH (минуя WEEK)
+    # По CJM-05 DAY можно привязать напрямую к MONTH
+    day_under_month = await FocusService.create(
+        db_session,
+        FocusCreate(
+            title="День напрямую к месяцу",
+            level=FocusLevel.DAY,
+            target_date=target,
+            parent_id=month_focus.id,
+            expected_result="Закрыть ключевую задачу",
+            planned_minutes=45,
+        ),
+        user_id=test_user.id,
+    )
+    assert day_under_month.parent_id == month_focus.id
+    assert day_under_month.expected_result == "Закрыть ключевую задачу"
+    assert day_under_month.planned_minutes == 45
+
+    # Попытка привязать WEEK к дочернему DAY должна отклоняться с 422
     with pytest.raises(HTTPException) as exc:
         await FocusService.create(
             db_session,
             FocusCreate(
-                title="День без недели",
-                level=FocusLevel.DAY,
+                title="Неделя под днём",
+                level=FocusLevel.WEEK,
                 target_date=target,
-                parent_id=month_focus.id,
+                parent_id=day_under_month.id,
             ),
             user_id=test_user.id,
         )

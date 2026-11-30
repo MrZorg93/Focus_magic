@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Главная — Контроль фокусов{% endblock %}
+
+{% block header_breadcrumb %}
+    Главная / <span class="text-slate-900 dark:text-white">{{ today.strftime('%d.%m.%Y') }}</span>
+{% endblock %}
+
+{% block content %}
+{% set active_focuses = day_focuses | rejectattr('is_completed') | list %}
+{% set main_focus = active_focuses[0] if active_focuses else (day_focuses[0] if day_focuses else none) %}
+
+<div x-data="focusTimerApp({{ 'true' if (main_focus and main_focus.start_time and not main_focus.is_completed) else 'false' }}, '{{ (main_focus.start_time.isoformat() + ('Z' if main_focus.start_time.tzinfo is none else '')) if (main_focus and main_focus.start_time) else '' }}')"
+     class="max-w-3xl mx-auto space-y-6">
+
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight">Сегодняшний фокус</h1>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                Закрыто сегодня: {{ analytics.summary.day_completed | default(0) }} из {{ analytics.summary.day_total | default(0) }}
+            </p>
+        </div>
+        <a href="/focuses?level=day&target_date={{ today.isoformat() }}"
+           class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors text-center">
+            + Новый фокус
+        </a>
+    </div>
+
+    {% if main_focus %}
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 sm:p-8 space-y-6 shadow-xs">
+        <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+                Главный фокус дня
+            </span>
+            <span class="text-xs text-slate-400">План: {{ main_focus.planned_minutes }} мин</span>
+        </div>
+
+        <div>
+            <h2 class="text-xl font-bold mb-1">
+                <a href="/focuses/{{ main_focus.id }}" class="hover:text-indigo-600 dark:hover:text-indigo-400">{{ main_focus.title }}</a>
+            </h2>
+            {% if main_focus.expected_result %}
+            <p class="text-sm text-slate-500 dark:text-slate-400">Ожидаемый результат: {{ main_focus.expected_result }}</p>
+            {% endif %}
+        </div>
+
+        <div class="py-6 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700 text-center">
+            <div class="text-4xl sm:text-5xl font-mono font-bold tracking-wider text-slate-900 dark:text-white"
+                 x-text="formattedTime">00:00:00</div>
+            <div class="text-xs text-slate-400 mt-2" x-text="isRunning ? 'Сессия идёт...' : 'Таймер готов'"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-3">
+            {% if not main_focus.is_completed %}
+            <form action="/focuses/{{ main_focus.id }}/start" method="post" class="inline">
+                <input type="hidden" name="next_url" value="/">
+                <button type="submit"
+                        class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors cursor-pointer">
+                    ▶ Перезапустить таймер
+                </button>
+            </form>
+            <form action="/focuses/{{ main_focus.id }}/complete" method="post" class="inline">
+                <input type="hidden" name="next_url" value="/">
+                <button type="submit"
+                        class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition-colors cursor-pointer">
+                    ✓ Завершить фокус
+                </button>
+            </form>
+            {% else %}
+            <span class="text-sm font-semibold text-emerald-600 dark:text-emerald-400">✓ Фокус дня выполнен</span>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-10 text-center">
+        <h3 class="text-lg font-bold mb-1">На сегодня фокус ещё не выбран</h3>
+        <p class="text-sm text-slate-500 mb-5">Создайте главный фокус дня, чтобы запустить таймер работы.</p>
+        <a href="/focuses?level=day&target_date={{ today.isoformat() }}"
+           class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium">
+            Создать фокус дня
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function focusTimerApp(autoRun, startIso) {
+    const calcElapsed = () => startIso ? Math.max(0, Math.floor((Date.now() - new Date(startIso).getTime()) / 1000)) : 0;
+    return {
+        seconds: calcElapsed(),
+        isRunning: autoRun,
+        init() {
+            if (this.isRunning) setInterval(() => { this.seconds = calcElapsed(); }, 1000);
+        },
+        get formattedTime() {
+            const h = String(Math.floor(this.seconds / 3600)).padStart(2, '0');
+            const m = String(Math.floor((this.seconds % 3600) / 60)).padStart(2, '0');
+            const s = String(this.seconds % 60).padStart(2, '0');
+            return `${h}:${m}:${s}`;
+        }
+    };
+}
+</script>
+{% endblock %}

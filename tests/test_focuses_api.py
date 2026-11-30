@@ -193,7 +193,7 @@ async def test_focuses_api_validation_errors(client: AsyncClient):
     )
     assert month_with_parent_resp.status_code == 422
 
-    # 3. Нарушение иерархии: DAY привязан напрямую к MONTH (минуя WEEK) -> 422
+    # 3. По CJM-05 DAY можно привязать напрямую к MONTH -> 201
     month_resp = await client.post(
         "/api/focuses",
         json={
@@ -204,16 +204,63 @@ async def test_focuses_api_validation_errors(client: AsyncClient):
     )
     month_id = month_resp.json()["id"]
 
-    skip_level_resp = await client.post(
+    day_to_month_resp = await client.post(
         "/api/focuses",
         json={
             "title": "День напрямую в месяц",
             "target_date": future.isoformat(),
             "level": "day",
             "parent_id": month_id,
+            "expected_result": "Готовый прототип",
+            "planned_minutes": 90,
+            "scheduled_hour": 10,
         },
     )
-    assert skip_level_resp.status_code == 422
+    assert day_to_month_resp.status_code == 201
+    day_body = day_to_month_resp.json()
+    assert day_body["expected_result"] == "Готовый прототип"
+    assert day_body["planned_minutes"] == 90
+    assert day_body["scheduled_hour"] == 10
+
+    # 4. Нарушение иерархии: WEEK привязан к DAY -> 422
+    wrong_hierarchy = await client.post(
+        "/api/focuses",
+        json={
+            "title": "Неделя под днём",
+            "target_date": future.isoformat(),
+            "level": "week",
+            "parent_id": day_body["id"],
+        },
+    )
+    assert wrong_hierarchy.status_code == 422
+
+
+async def test_focuses_api_update_and_timer_endpoints(client: AsyncClient):
+    target = future_date(0)
+    create_resp = await client.post(
+        "/api/focuses",
+        json={
+            "title": "Фокус для редактирования",
+            "target_date": target.isoformat(),
+            "level": "day",
+            "planned_minutes": 60,
+        },
+    )
+    focus_id = create_resp.json()["id"]
+
+    # Обновление через PATCH
+    patch_resp = await client.patch(
+        f"/api/focuses/{focus_id}",
+        json={"expected_result": "Новый результат", "planned_minutes": 120},
+    )
+    assert patch_resp.status_code == 200
+    assert patch_resp.json()["expected_result"] == "Новый результат"
+    assert patch_resp.json()["planned_minutes"] == 120
+
+    # Перезапуск таймера
+    start_resp = await client.post(f"/api/focuses/{focus_id}/start")
+    assert start_resp.status_code == 200
+    assert start_resp.json()["start_time"] is not None
 
 
 async def test_focuses_api_complete_and_conflict(client: AsyncClient):

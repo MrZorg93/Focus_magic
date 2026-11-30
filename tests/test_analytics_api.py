@@ -13,11 +13,16 @@ async def test_analytics_calendar_empty_month(client: AsyncClient):
     data = resp.json()
     assert data["year"] == 2026
     assert data["month"] == 2
+    assert data["daily_budget_minutes"] == 90
     assert len(data["daily"]) == 28  # Февраль 2026 (не високосный)
     assert data["summary"] == {
         "month_completed": 0,
         "month_total": 0,
         "month_completion_rate": 0,
+        "planned_minutes_total": 0,
+        "actual_minutes_total": 0,
+        "avg_focus_minutes": 0,
+        "budget_adherence_rate": 100,       
         "week_completed": 0,
         "week_total": 0,
         "week_completion_rate": 0,
@@ -59,6 +64,7 @@ async def test_analytics_calendar_aggregates_stats(
         target_date=date(2026, 11, 10),
         is_completed=True,
         duration_hours=2.5,
+        planned_minutes=90,
     )
     d2 = Focus(
         user_id=test_user.id,
@@ -67,6 +73,7 @@ async def test_analytics_calendar_aggregates_stats(
         title="День 2",
         target_date=date(2026, 11, 10),
         is_completed=False,
+        planned_minutes=45,
         duration_hours=None,
     )
     db_session.add_all([d1, d2])
@@ -81,14 +88,17 @@ async def test_analytics_calendar_aggregates_stats(
     assert body["summary"]["day_completed"] == 1
     assert body["summary"]["day_total"] == 2
     assert body["summary"]["day_completion_rate"] == 50
+    assert body["summary"]["planned_minutes_total"] == 135
+    assert body["summary"]["actual_minutes_total"] == 150
 
     day_10 = body["daily"]["2026-11-10"]
-    assert day_10 == {
-        "total": 2,
-        "completed": 1,
-        "completion_rate": 50,
-        "duration_hours": 2.5,
-    }
+    assert day_10["total"] == 2
+    assert day_10["completed"] == 1
+    assert day_10["completion_rate"] == 50
+    assert day_10["duration_hours"] == 2.5
+    assert day_10["planned_minutes"] == 135
+    assert day_10["actual_minutes"] == 150
+    assert len(day_10["items"]) == 2
 
 
 async def test_analytics_calendar_validates_query_params(client: AsyncClient):
